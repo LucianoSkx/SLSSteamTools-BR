@@ -24,6 +24,16 @@ jobs:
         run: cmake --build build_host -j"$(nproc)"
       - name: Test
         run: ctest --test-dir build_host --output-on-failure
+      - name: Shell syntax
+        run: |
+          for f in scripts/*.sh test/*.sh; do
+            bash -n "$f"
+          done
+
+  ui-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
       - name: UI build (Qt6)
         run: |
           sudo apt-get update
@@ -43,11 +53,6 @@ jobs:
             code=$?
           fi
           test "$code" -eq 124
-      - name: Shell syntax
-        run: |
-          for f in scripts/*.sh test/*.sh; do
-            bash -n "$f"
-          done
 
   linux32:
     runs-on: ubuntu-22.04
