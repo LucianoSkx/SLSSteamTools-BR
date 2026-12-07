@@ -5,6 +5,7 @@
 #include "local_metadata_store.h"
 #include "manifest_store.h"
 #include "token_store.h"
+#include "cloud_paths.h"
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -94,7 +95,6 @@ struct InflightSyncScope {
     InflightSyncScope(const InflightSyncScope&) = delete;
     InflightSyncScope& operator=(const InflightSyncScope&) = delete;
 };
-std::string CloudMetadataPath(uint32_t accountId, uint32_t appId, const std::string& name);
 bool DownloadCloudMetadataWithLegacyFallback(uint32_t accountId, uint32_t appId,
     const char* canonicalName, const char* legacyName,
     std::vector<uint8_t>& outData, bool* outUsedLegacy = nullptr);
@@ -113,9 +113,6 @@ void UploadCloudMetadataTextAsync(uint32_t accountId, uint32_t appId,
 void RemoveCloudMetadataIfPresent(uint32_t accountId, uint32_t appId, const char* name);
 void RemoveLegacyCloudMetadataIfCanonicalExists(uint32_t accountId, uint32_t appId,
     const char* canonicalName, const char* legacyName);
-std::string CanonicalizeInternalMetadataName(std::string_view filename);
-bool ParseCloudBlobPath(const std::string& cloudPath,
-    uint32_t& accountId, uint32_t& appId, std::string& filename);
 std::shared_ptr<std::mutex> AcquireAppSyncMutex(uint32_t accountId, uint32_t appId);
 
 } // namespace CloudStorage

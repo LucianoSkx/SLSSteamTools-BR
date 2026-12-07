@@ -87,7 +87,7 @@ static bool InstallDetour(uint8_t* funcStart, int stolenBytes, void* hookFn,
 
 // ─── Daily limit extraction ───────────────────────────────────────────
 
-static void ExtractAndSaveDailyLimit(const uint8_t* data, size_t len) {
+[[maybe_unused]] static void ExtractAndSaveDailyLimit(const uint8_t* data, size_t len) {
     auto fields = PB::Parse(data, len);
     for (const auto& f : fields) {
         if (f.fieldNum != Fields::PLAYTIME_RESTRICTIONS || f.wireType != PB::LengthDelimited || !f.data)
@@ -334,13 +334,14 @@ bool InstallParentalSettingsHook(bool fullBypass) {
     g_origOnParentalSettings = reinterpret_cast<OnParentalSettingsFn>(g_parentalTrampoline);
     return true;
 #else
+    (void)fullBypass;
     return false;
 #endif
 }
 
 // ─── Report hook install ──────────────────────────────────────────────
 
-static bool InstallPlaytimeReportHook() {
+[[maybe_unused]] static bool InstallPlaytimeReportHook() {
 #ifdef _WIN32
     uint8_t* base; MODULEINFO mi;
     if (!GetSteamClient(base, mi)) return false;

@@ -97,9 +97,9 @@ static AccountIdProvider g_accountIdProvider;
 static SchemaMissingCallback g_schemaMissingCb;
 // True for apps we manage; reconcile seeds their playtime from localconfig.vdf.
 static NamespacePredicate g_isNamespaceApp;
-static std::shared_ptr<NamespacePredicate> g_isEligible;
+static std::atomic<std::shared_ptr<NamespacePredicate>> g_isEligible;
 static bool IsEligible(uint32_t appId) {
-    const auto pred = std::atomic_load(&g_isEligible);
+    const auto pred = g_isEligible.load();
 #ifdef __linux__
     return pred && (*pred)(appId);
 #else
@@ -201,7 +201,7 @@ void SetNamespacePredicate(NamespacePredicate pred) {
 }
 
 void SetEligibilityPredicate(NamespacePredicate pred) {
-    std::atomic_store(&g_isEligible, std::make_shared<NamespacePredicate>(std::move(pred)));
+    g_isEligible.store(std::make_shared<NamespacePredicate>(std::move(pred)));
 }
 
 // ── Native UserGameStats (BKV) reader ────────────────────────────────────
@@ -441,7 +441,7 @@ static uint32_t Crc32(const uint8_t* data, size_t len) {
 }
 
 // Seed playtime from localconfig.vdf (catches sessions without CR loaded).
-static void ReconcileLocalConfig(const std::string& cloudRoot, const std::string& steamPath) {
+static void ReconcileLocalConfig(const std::string& steamPath) {
     std::error_code ec;
     fs::path userdataDir = fs::path(steamPath) / "userdata";
     if (!fs::exists(userdataDir, ec)) return;
@@ -804,7 +804,7 @@ static bool ImportNativeStats(uint32_t appId, AppStats& out,
         }
     }
 
-    size_t importedStats = 0, importedAch = 0;
+    size_t importedStats = 0;
     for (const auto& stat : cache->children) {
         if (stat.type != BKV_SECTION) continue;       // skip crc / PendingChanges
         // Section name is the decimal stat id.
@@ -845,7 +845,6 @@ static bool ImportNativeStats(uint32_t appId, AppStats& out,
                 }
             }
             out.achievements.push_back(blk);
-            ++importedAch;
         }
     }
 
@@ -1736,7 +1735,6 @@ static void EnsureNativeImportLocked(uint32_t appId, AppStats& stats) {
         }
         // Merge (not overwrite) -- cloud may hold more unlocks than native.
         size_t haveBefore = CountUnlockedAchievements(stats.achievements);
-        size_t nativeHas  = CountUnlockedAchievements(native.achievements);
         bool merged = false;
         if (!native.achievements.empty())
             merged |= MergeAchievements(stats.achievements, native.achievements);
@@ -2082,7 +2080,7 @@ void SeedApps(const std::vector<uint32_t>& appIds) {
     // Deferred from Init (where accountId is unknown) to here (post-login).
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        ReconcileLocalConfig(g_cloudRoot, g_steamPath);
+        ReconcileLocalConfig(g_steamPath);
     }
     // One network read for the whole account, not one per app. GetOrCreate then
     // reads each app's entry from the cached blob (no further network).

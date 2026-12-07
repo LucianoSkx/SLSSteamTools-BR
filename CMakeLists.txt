@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-Wall -Wextra)
+endif()
+
 # ── Read version from Version.props ─────────────────────────────────────
 file(READ "${CMAKE_SOURCE_DIR}/Version.props" VERSION_PROPS_CONTENT)
 string(REGEX MATCH "<ReleaseVersion>([^<]+)</ReleaseVersion>" _ "${VERSION_PROPS_CONTENT}")
@@ -69,6 +73,7 @@ set(COMMON_SOURCES
     src/common/batch_merge.cpp
     src/common/cloud_work_queue.cpp
     src/common/cloud_storage.cpp
+    src/common/cloud_paths.cpp
     src/common/provider_token_path.cpp
     src/common/local_storage.cpp
     src/common/local_metadata_store.cpp
@@ -118,6 +123,12 @@ set(PLATFORM_SOURCES
 )
 
 # ── Build target ────────────────────────────────────────────────────────
+
+# Bundled miniz is upstream code: keep its warnings out of our build log.
+set_source_files_properties(
+    src/common/miniz.c src/common/miniz_tdef.c
+    src/common/miniz_tinfl.c src/common/miniz_zip.c
+    PROPERTIES COMPILE_OPTIONS "-w")
 
 add_library(cloud_redirect SHARED
     ${COMMON_SOURCES}
@@ -214,6 +225,11 @@ add_test(NAME pin_client_test
     COMMAND bash ${CMAKE_SOURCE_DIR}/test/pin_client_test.sh)
 add_test(NAME headcrab_run_test
     COMMAND bash ${CMAKE_SOURCE_DIR}/test/headcrab_run_test.sh)
+add_executable(cloud_paths_tests test/cloud_paths_tests.cpp
+    src/common/cloud_paths.cpp)
+target_include_directories(cloud_paths_tests PRIVATE src/common)
+add_test(NAME cloud_paths_tests COMMAND cloud_paths_tests)
+
 add_executable(provider_config_tests test/provider_config_tests.cpp
     src/common/provider_token_path.cpp src/common/json.cpp)
 target_include_directories(provider_config_tests PRIVATE src/common)

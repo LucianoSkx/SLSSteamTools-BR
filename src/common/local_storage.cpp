@@ -337,7 +337,7 @@ bool TestAutoCloudPlatformAndExcludeFilters() {
 }
 #endif
 
-static std::vector<AutoCloudRuleNative> LoadAutoCloudRules(const std::string& steamPath, uint32_t appId) {
+[[maybe_unused]] static std::vector<AutoCloudRuleNative> LoadAutoCloudRules(const std::string& steamPath, uint32_t appId) {
     std::vector<AutoCloudRuleNative> rules;
     std::filesystem::path appInfoPath = FileUtil::Utf8ToPath(steamPath) / "appcache" / "appinfo.vdf";
     std::error_code mtimeEc, sizeEc;
@@ -571,7 +571,7 @@ static std::vector<std::filesystem::path> GetSteamLibraryPaths(const std::string
     return paths;
 }
 
-static std::string FindGameInstallPath(const std::string& steamPath, uint32_t appId) {
+[[maybe_unused]] static std::string FindGameInstallPath(const std::string& steamPath, uint32_t appId) {
     for (const auto& libPath : GetSteamLibraryPaths(steamPath)) {
         auto manifestPath = libPath / "steamapps" / ("appmanifest_" + std::to_string(appId) + ".acf");
         std::ifstream mf(manifestPath);

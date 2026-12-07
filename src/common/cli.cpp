@@ -135,10 +135,6 @@ static std::string JsonError(const std::string& message) {
     return JsonObject({{"success", JsonBool(false)}, {"error", JsonString(message)}});
 }
 
-static std::string JsonSuccess() {
-    return JsonObject({{"success", JsonBool(true)}});
-}
-
 static bool ListProviderSubfolders(ICloudProvider* provider,
                                    const std::string& providerName,
                                    const std::string& prefix,

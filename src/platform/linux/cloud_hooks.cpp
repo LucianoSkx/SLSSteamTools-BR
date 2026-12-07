@@ -230,7 +230,7 @@ static std::vector<uint8_t> SerializeMessage(void* msg) {
     // vtable[9] = ByteSizeLong (offset +36 on 32-bit)
     uint32_t* vtable = *(uint32_t**)msg;
     if (!vtable || !vtable[9]) return {};
-    using ByteSizeFn = int(__attribute__((cdecl)) *)(void*);
+    using ByteSizeFn = int (*)(void*);
     CrashGuard guard;
     int sig = sigsetjmp(guard.Buf(), 1);
     guard.Arm();
@@ -239,7 +239,7 @@ static std::vector<uint8_t> SerializeMessage(void* msg) {
         return {};
     }
 
-    int size = ((ByteSizeFn)vtable[9])(msg);
+    int size = reinterpret_cast<ByteSizeFn>(static_cast<uintptr_t>(vtable[9]))(msg);
     if (size <= 0 || size > 64 * 1024 * 1024) return {};
 
     std::vector<uint8_t> buf(size);
