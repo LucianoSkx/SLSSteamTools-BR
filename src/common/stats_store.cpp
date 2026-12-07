@@ -97,13 +97,18 @@ static AccountIdProvider g_accountIdProvider;
 static SchemaMissingCallback g_schemaMissingCb;
 // True for apps we manage; reconcile seeds their playtime from localconfig.vdf.
 static NamespacePredicate g_isNamespaceApp;
-static std::atomic<std::shared_ptr<NamespacePredicate>> g_isEligible;
+static std::mutex g_eligMutex;
+static NamespacePredicate g_isEligible;
 static bool IsEligible(uint32_t appId) {
-    const auto pred = g_isEligible.load();
+    NamespacePredicate pred;
+    {
+        std::lock_guard<std::mutex> lock(g_eligMutex);
+        pred = g_isEligible;
+    }
 #ifdef __linux__
-    return pred && (*pred)(appId);
+    return pred && pred(appId);
 #else
-    return !pred || (*pred)(appId);
+    return !pred || pred(appId);
 #endif
 }
 
@@ -201,7 +206,8 @@ void SetNamespacePredicate(NamespacePredicate pred) {
 }
 
 void SetEligibilityPredicate(NamespacePredicate pred) {
-    g_isEligible.store(std::make_shared<NamespacePredicate>(std::move(pred)));
+    std::lock_guard<std::mutex> lock(g_eligMutex);
+    g_isEligible = std::move(pred);
 }
 
 // ── Native UserGameStats (BKV) reader ────────────────────────────────────
