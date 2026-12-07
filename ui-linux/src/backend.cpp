@@ -569,8 +569,8 @@ void Backend::deleteAppData(uint appId)
 
     // Verify backup completeness before destroying originals
     if (sourceFileCount > 0 && undoOps.size() < sourceFileCount) {
-        fprintf(stderr, "[Backend] Backup incomplete (%d/%d files) for app %u, aborting delete\n",
-                undoOps.size(), sourceFileCount, appId);
+        fprintf(stderr, "[Backend] Backup incomplete (%zu/%zu files) for app %u, aborting delete\n",
+                static_cast<size_t>(undoOps.size()), static_cast<size_t>(sourceFileCount), appId);
         return;
     }
 

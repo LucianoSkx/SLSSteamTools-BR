@@ -7,8 +7,6 @@
 #include "deployer.h"
 #include "oauthservice.h"
 
-using namespace Qt::StringLiterals;
-
 #ifndef CR_VERSION
 #define CR_VERSION "2.0.5"
 #endif
@@ -52,9 +50,14 @@ int main(int argc, char *argv[])
     QObject::connect(&deployer, &Deployer::checkCompleted, &backend, &Backend::refreshStatus);
 
     // Load QML from the compiled-in resource
-    const QUrl url(u"qrc:/CloudRedirect/qml/Main.qml"_s);
-    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed,
-        &app, []() { qCritical("QML load failed"); exit(-1); },
+    const QUrl url(QStringLiteral("qrc:/CloudRedirect/qml/Main.qml"));
+    QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
+        &app, [url](QObject* obj, const QUrl& objUrl) {
+            if (!obj && url == objUrl) {
+                qCritical("QML load failed");
+                QCoreApplication::exit(-1);
+            }
+        },
         Qt::QueuedConnection);
     engine.load(url);
 
