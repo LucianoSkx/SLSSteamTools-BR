@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 typedef int (*CliMainFn)(int argc, char** argv);
 
@@ -21,12 +22,10 @@ static void resolveSoPath(char* out, size_t outSize) {
     exePath[len] = '\0';
 
     char* lastSlash = strrchr(exePath, '/');
-    if (lastSlash) {
-        *(lastSlash + 1) = '\0';
-        snprintf(out, outSize, "%scloud_redirect.so", exePath);
-    } else {
-        snprintf(out, outSize, "cloud_redirect.so");
-    }
+    if (lastSlash) *(lastSlash + 1) = '\0';
+    std::string so = std::string(exePath) + "cloud_redirect.so";
+    if (so.size() >= outSize) so = "cloud_redirect.so";
+    std::memcpy(out, so.c_str(), so.size() + 1);
 }
 
 int main(int argc, char** argv) {

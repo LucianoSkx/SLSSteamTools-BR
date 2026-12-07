@@ -176,17 +176,6 @@ bool CloudAppState::hasActiveSession() const {
 }
 
 
-static std::string ShaToHex(const std::vector<uint8_t>& sha) {
-    std::string hex;
-    hex.reserve(sha.size() * 2);
-    for (uint8_t b : sha) {
-        char buf[3];
-        snprintf(buf, sizeof(buf), "%02x", b);
-        hex += buf;
-    }
-    return hex;
-}
-
 static std::vector<uint8_t> HexToSha(const std::string& hex) {
     constexpr size_t kMaxShaHexLength = 40;
     if (hex.size() > kMaxShaHexLength) return {};

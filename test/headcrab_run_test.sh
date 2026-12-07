@@ -24,6 +24,7 @@ rel="$tmp/rel"
 mkdir -p "$rel"
 printf 'lixo\n' >"$rel/cloud_redirect.so"
 printf 'lixo\n' >"$rel/cloud_redirect_cli"
+(cd "$rel" && sha256sum cloud_redirect.so cloud_redirect_cli >SHA256SUMS)
 
 run() {
     HOME="$home" HEADCRAB_URL="$1" CR_REL_URL="file://$rel" bash "$script" >"$tmp/out" 2>&1
@@ -75,6 +76,7 @@ run "file://$tmp/ok.sh"
 if [ -f /lib/ld-linux.so.2 ]; then
     cp /lib/ld-linux.so.2 "$rel/cloud_redirect.so"
     cp /lib/ld-linux.so.2 "$rel/cloud_redirect_cli"
+    (cd "$rel" && sha256sum cloud_redirect.so cloud_redirect_cli >SHA256SUMS)
     run "file://$tmp/ok.sh"
     grep -q 'hook e CLI do CloudRedirect atualizados' "$tmp/out" || { cat "$tmp/out"; echo "hook valido nao foi instalado"; exit 1; }
     cmp -s "$rel/cloud_redirect.so" "$home/.local/share/CloudRedirect/cloud_redirect.so" \
@@ -84,6 +86,14 @@ if [ -f /lib/ld-linux.so.2 ]; then
 
     run "file://$tmp/ok.sh"
     grep -q 'ja estavam na ultima versao' "$tmp/out" || { cat "$tmp/out"; echo "update nao e idempotente"; exit 1; }
+
+    printf 'tampered\n' >>"$rel/cloud_redirect.so"
+    run "file://$tmp/ok.sh"
+    grep -q 'checksum nao confere' "$tmp/out" || { cat "$tmp/out"; echo "checksum errado deveria ser recusado"; exit 1; }
+    cmp -s /lib/ld-linux.so.2 "$home/.local/share/CloudRedirect/cloud_redirect.so" \
+        || { echo "hook adulterado foi instalado"; exit 1; }
+    cp /lib/ld-linux.so.2 "$rel/cloud_redirect.so"
+    (cd "$rel" && sha256sum cloud_redirect.so cloud_redirect_cli >SHA256SUMS)
 fi
 
 printf '#!/usr/bin/env bash\nsem ancoras\n' >"$steam_sh"

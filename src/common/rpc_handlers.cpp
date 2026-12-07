@@ -68,17 +68,6 @@ bool ConsumeConflictLocalChoice(uint32_t appId) {
 static std::mutex g_remotecacheRepairMutex;
 static std::unordered_map<uint64_t, std::unordered_set<std::string>> g_remotecachePlantedRows;
 
-// Per-(account,app) IO lock for read+atomic-write of remotecache.vdf.
-static std::mutex g_remotecacheRepairIoMapMutex;
-static std::unordered_map<uint64_t, std::shared_ptr<std::mutex>> g_remotecacheRepairIoMutexes;
-
-static std::shared_ptr<std::mutex> AcquireRemotecacheRepairIoMutex(uint64_t appKey) {
-    std::lock_guard<std::mutex> lock(g_remotecacheRepairIoMapMutex);
-    auto& slot = g_remotecacheRepairIoMutexes[appKey];
-    if (!slot) slot = std::make_shared<std::mutex>();
-    return slot;
-}
-
 static bool RequireAccountId(const char* op, uint32_t appId, uint32_t& accountId) {
     // Brief wait for the network thread to publish g_steamId.
     constexpr uint64_t timeoutMs = 200;
@@ -172,10 +161,6 @@ static std::mutex g_batchCanonicalTokensMutex;
 
 // Serializes token load-merge-save cycles.
 static std::mutex g_tokenCaptureMutex;
-
-static bool EnsureVdfSectionPath(std::string& vdfContent,
-                                  const char* const* sections,
-                                  size_t sectionCount);
 
 // Cloud sync-icon state (last_sync_state) was never wired up: SetCloudSyncState
 // had no callers, so the icon writer is dead code. Retained as a no-op to keep
@@ -1372,7 +1357,7 @@ RpcResult HandleResumeSession(uint32_t appId, const std::vector<PB::Field>& reqB
 }
 
 // ClientGetAppQuotaUsage
-RpcResult HandleQuotaUsage(uint32_t appId, const std::vector<PB::Field>& reqBody) {
+RpcResult HandleQuotaUsage(uint32_t appId, const std::vector<PB::Field>&) {
     uint32_t accountId = 0;
     if (!RequireAccountId("ClientGetAppQuotaUsage", appId, accountId)) {
         PB::Writer body;
@@ -1499,7 +1484,6 @@ RpcResult HandleBeginFileUpload(uint32_t appId, const std::vector<PB::Field>& re
     uint64_t fileSize = 0, rawFileSize = 0;
     std::string filename;
     std::vector<uint8_t> fileSha;
-    uint64_t timestamp = 0;
     uint32_t platformsToSync = 0xFFFFFFFFu;
 
     for (auto& f : reqBody) {
@@ -1507,7 +1491,6 @@ RpcResult HandleBeginFileUpload(uint32_t appId, const std::vector<PB::Field>& re
         if (f.fieldNum == 3 && f.wireType == PB::Varint) rawFileSize = f.varintVal;
         if (f.fieldNum == 4 && f.wireType == PB::LengthDelimited)
             fileSha.assign(f.data, f.data + f.dataLen);
-        if (f.fieldNum == 5 && f.wireType == PB::Varint) timestamp = f.varintVal;
         if (f.fieldNum == 6 && f.wireType == PB::LengthDelimited)
             filename.assign(reinterpret_cast<const char*>(f.data), f.dataLen);
         if (f.fieldNum == 7 && f.wireType == PB::Varint) platformsToSync = (uint32_t)f.varintVal;

@@ -30,7 +30,6 @@ using MsgDtorFn  = void(*)(int self);
 
 static uintptr_t g_base = 0;
 static ParseFromArrayFn g_parseFromArray = nullptr;
-static WrapperFn  g_wrapper = nullptr;   // sub_182F840
 static MsgCtorFn  g_msgCtor = nullptr;
 static MsgInitFn  g_msgInit = nullptr;
 static MsgDtorFn  g_msgDtor = nullptr;

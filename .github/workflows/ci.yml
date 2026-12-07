@@ -48,6 +48,8 @@ jobs:
             cmake --build build-ci -j\"\$(nproc)\"
             ctest --test-dir build-ci --output-on-failure
           "
+      - name: Checksums
+        run: (cd build-ci && sha256sum cloud_redirect.so cloud_redirect_cli) > SHA256SUMS
       - name: Upload hook artifacts
         uses: actions/upload-artifact@v5
         with:
@@ -55,6 +57,7 @@ jobs:
           path: |
             build-ci/cloud_redirect.so
             build-ci/cloud_redirect_cli
+            SHA256SUMS
           if-no-files-found: error
       - name: Publish versioned release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -65,7 +68,8 @@ jobs:
           notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit)."
           gh release view "v${ver}" >/dev/null 2>&1 || \
             gh release create "v${ver}" --title "CloudRedirect ${ver}" --notes "$notes" \
-              build-ci/cloud_redirect.so build-ci/cloud_redirect_cli
+              build-ci/cloud_redirect.so build-ci/cloud_redirect_cli SHA256SUMS
+          gh release upload "v${ver}" SHA256SUMS --clobber
       - name: Publish rolling release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -76,4 +80,4 @@ jobs:
           gh release view latest >/dev/null 2>&1 || \
             gh release create latest --title "CloudRedirect ${ver}" --notes "$notes"
           gh release edit latest --title "CloudRedirect ${ver}" --notes "$notes"
-          gh release upload latest build-ci/cloud_redirect.so build-ci/cloud_redirect_cli --clobber
+          gh release upload latest build-ci/cloud_redirect.so build-ci/cloud_redirect_cli SHA256SUMS --clobber

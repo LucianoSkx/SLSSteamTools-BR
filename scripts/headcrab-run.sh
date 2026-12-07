@@ -12,6 +12,7 @@ CR_DIR="$HOME/.local/share/CloudRedirect"
 CR_APP_DIR="$CR_DIR/app"
 HOOK_SO="$CR_DIR/cloud_redirect.so"
 CR_REL_URL="${CR_REL_URL:-https://github.com/LucianoSkx/SLSSteamTools-BR/releases/download/latest}"
+CR_SUMS_URL="$CR_REL_URL/SHA256SUMS"
 
 c_reset='\033[0m'; c_green='\033[1;32m'; c_yellow='\033[1;33m'; c_red='\033[1;31m'; c_cyan='\033[1;36m'
 info() { printf "${c_cyan}[info]${c_reset} %s\n" "$*"; }
@@ -19,6 +20,7 @@ ok()   { printf "${c_green}[ ok ]${c_reset} %s\n" "$*"; }
 warn() { printf "${c_yellow}[aviso]${c_reset} %s\n" "$*" >&2; }
 die()  { printf "${c_red}[erro]${c_reset} %s\n" "$*" >&2; exit 1; }
 
+command -v sha256sum >/dev/null 2>&1 || die "falta o comando sha256sum (coreutils)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -96,12 +98,21 @@ garantir_hook_no_launcher() {
 
 # Hook e CLI vem da release `latest` deste repo; só troca quando o arquivo muda.
 atualizar_cloudredirect() {
-    local nome tmp alvo mudou=0
+    local nome tmp alvo mudou=0 sums expected actual
     mkdir -p "$CR_DIR" "$CR_APP_DIR"
+    sums="$TMP/SHA256SUMS"
+    curl -fsSL --retry 3 --connect-timeout 15 -o "$sums" "$CR_SUMS_URL" \
+        || die "falha ao baixar $CR_SUMS_URL; sem checksum o hook nao e instalado"
     for nome in cloud_redirect.so cloud_redirect_cli; do
         tmp="$TMP/$nome.novo"
         if ! curl -fsSL --retry 3 --connect-timeout 15 -o "$tmp" "$CR_REL_URL/$nome"; then
             warn "falha ao baixar $nome; mantendo o instalado"
+            continue
+        fi
+        expected="$(awk -v f="$nome" '$2 == f { print $1 }' "$sums")"
+        actual="$(sha256sum "$tmp" | awk '{ print $1 }')"
+        if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+            warn "$nome: checksum nao confere (esperado ${expected:-ausente}); ignorado"
             continue
         fi
         if [ "$(od -An -tx1 -N5 "$tmp" | tr -d ' \n')" != "7f454c4601" ]; then

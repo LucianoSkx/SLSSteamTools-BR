@@ -92,7 +92,7 @@ static void WorkerLoop(int threadId);
 static bool RequeueFromWorker(WorkItem item);
 static void StopWorkers(std::chrono::steady_clock::time_point deadline);
 static void RequeueFailedWorkForPrefixLocked(const std::string& prefix);
-static bool HasFailedWorkForPrefix(const std::string& prefix);
+[[maybe_unused]] static bool HasFailedWorkForPrefix(const std::string& prefix);
 
 static uint64_t FingerprintUpload(const std::vector<uint8_t>& data) {
     uint64_t hash = 1469598103934665603ULL;
@@ -190,7 +190,7 @@ bool HasPendingWorkForPrefix(const std::string& prefix) {
     return HasPendingWorkForPrefixLocked(prefix);
 }
 
-static bool HasFailedWorkForPrefix(const std::string& prefix) {
+[[maybe_unused]] static bool HasFailedWorkForPrefix(const std::string& prefix) {
     for (const auto& path : g_failedPaths) {
         if (path.rfind(prefix, 0) == 0) return true;
     }

@@ -52,7 +52,7 @@ public:
         std::string path;         // relative path (same format as other calls)
         uint64_t    size = 0;     // file size in bytes
         uint64_t    modifiedTime = 0; // Unix timestamp (seconds)
-        std::string versionId;        // opaque provider version id ("" if none)
+        std::string versionId{};      // opaque provider version id ("" if none)
         bool        isLatest = true;  // this is the current version of the key
         bool        isDeleteMarker = false; // a versioning tombstone, not data
     };

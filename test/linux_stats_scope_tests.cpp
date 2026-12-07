@@ -48,7 +48,7 @@ int main() {
         std::printf("%s: %s\n", value ? "ok" : "FAIL", label);
         if (!value) ++failures;
     };
-    auto call = [&]() { return StatsHooks::TryHandleGetUserStats(
+    [[maybe_unused]] auto call = [&]() { return StatsHooks::TryHandleGetUserStats(
         StatsHandlers::RPC_GET_USER_STATS, &body, &body, flags); };
 #ifdef STATS_TEST_WITH_BRIDGE
     policy = 9;

@@ -391,7 +391,7 @@ static uintptr_t ResolveModule(uintptr_t addr, char* nameOut, size_t nameCap)
     return result;
 }
 
-static void WriteFrame(uintptr_t retAddr)
+[[maybe_unused]] static void WriteFrame(uintptr_t retAddr)
 {
     char buf[256];
     char* out = buf;
@@ -411,7 +411,7 @@ static void WriteFrame(uintptr_t retAddr)
 }
 
 // Find steamclient.so's executable mapping (r-xp) range by scanning /proc/self/maps.
-static bool SteamclientExecRange(uintptr_t& lo, uintptr_t& hi)
+[[maybe_unused]] static bool SteamclientExecRange(uintptr_t& lo, uintptr_t& hi)
 {
     lo = hi = 0;
     int fd = open("/proc/self/maps", O_RDONLY | O_CLOEXEC);

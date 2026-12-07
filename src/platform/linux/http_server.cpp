@@ -220,7 +220,7 @@ static bool IsConnectionFromSteam(int clientFd) {
         
         struct dirent* fdEntry;
         while ((fdEntry = readdir(fdDir)) != nullptr) {
-            char linkPath[128];
+            char linkPath[512];
             char linkTarget[128];
             snprintf(linkPath, sizeof(linkPath), "/proc/%ld/fd/%s", pid, fdEntry->d_name);
             ssize_t len = readlink(linkPath, linkTarget, sizeof(linkTarget) - 1);
@@ -390,7 +390,6 @@ static void HandleConnection(int clientFd) {
     // Handle upload (PUT)
     if (isUpload) {
         uint64_t contentLength = 0;
-        bool hasContentLength = false;
         // Case-insensitive Content-Length search (headers only, exclude body)
         const char* bodySep = strstr(buf, "\r\n\r\n");
         size_t headerLen = bodySep ? (size_t)(bodySep - buf + 4) : totalRead;
@@ -400,7 +399,6 @@ static void HandleConnection(int clientFd) {
         auto clPos = headerLower.find("\r\ncontent-length:");
         if (clPos == std::string::npos) clPos = headerLower.find("\ncontent-length:");
         if (clPos != std::string::npos) {
-            hasContentLength = true;
             auto lineEnd = headerStr.find("\r\n", clPos);
             size_t prefixLen = (headerLower[clPos] == '\r' ? 17 : 16);
             size_t valueLen = (lineEnd != std::string::npos) ? (lineEnd - clPos - prefixLen) : std::string::npos;

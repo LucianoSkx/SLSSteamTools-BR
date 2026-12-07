@@ -27,6 +27,7 @@ CR_REL="https://github.com/LucianoSkx/SLSSteamTools-BR/releases/download/latest"
 CR_RAW="https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/$CR_BRANCH"
 CloudRedirectLib="$CR_REL/cloud_redirect.so"
 CloudRedirectCLI="$CR_REL/cloud_redirect_cli"
+CloudRedirectSums="$CR_REL/SHA256SUMS"
 
 # ── Cores e mensagens ──────────────────────────────────────────────────────
 c_reset='\033[0m'; c_green='\033[1;32m'; c_yellow='\033[1;33m'
@@ -48,9 +49,22 @@ baixar() {
     mv -f "$TMP/dl.$$" "$alvo"
 }
 
+# Baixa conferindo o SHA256 publicado junto do artefato.
+baixar_verificado() {
+    local url="$1" alvo="$2" nome expected actual
+    nome="$(basename "$alvo")"
+    baixar "$url" "$TMP/$nome"
+    baixar "$CloudRedirectSums" "$TMP/SHA256SUMS"
+    expected="$(awk -v f="$nome" '$2 == f { print $1 }' "$TMP/SHA256SUMS")"
+    actual="$(sha256sum "$TMP/$nome" | awk '{ print $1 }')"
+    [ -n "$expected" ] && [ "$expected" = "$actual" ] \
+        || die "checksum de $nome nao confere (esperado ${expected:-ausente})"
+    mv -f "$TMP/$nome" "$alvo"
+}
+
 checar_requisitos() {
     local falta=0 cmd
-    for cmd in curl git cmake; do
+    for cmd in curl git cmake sha256sum; do
         command -v "$cmd" >/dev/null 2>&1 || { warn "falta o comando: $cmd"; falta=1; }
     done
     [ "$falta" -eq 0 ] || die "instale as dependencias acima e rode de novo"
@@ -94,8 +108,8 @@ instalar_cr() {
     mkdir -p "$CloudRedirectDir" "$CloudRedirectAppDir" "$ApplicationDirectory"
 
     info "baixando hook e CLI ($CR_BRANCH)"
-    baixar "$CloudRedirectLib" "$CloudRedirectDir/cloud_redirect.so"
-    baixar "$CloudRedirectCLI" "$CloudRedirectDir/cloud_redirect_cli"
+    baixar_verificado "$CloudRedirectLib" "$CloudRedirectDir/cloud_redirect.so"
+    baixar_verificado "$CloudRedirectCLI" "$CloudRedirectDir/cloud_redirect_cli"
     chmod 755 "$CloudRedirectDir/cloud_redirect.so"
     chmod 755 "$CloudRedirectDir/cloud_redirect_cli"
     if command -v file >/dev/null 2>&1; then
