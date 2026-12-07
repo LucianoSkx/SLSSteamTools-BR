@@ -29,11 +29,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y qt6-base-dev qt6-declarative-dev libgl-dev \
             qml6-module-qtquick qml6-module-qtquick-controls \
-            qml6-module-qtquick-dialogs qml6-module-qtquick-layouts
+            qml6-module-qtquick-dialogs qml6-module-qtquick-layouts \
+            qml6-module-qtqml-workerscript
           cmake -S ui-linux -B build_ui -DCMAKE_BUILD_TYPE=Release
           cmake --build build_ui -j"$(nproc)"
           # Smoke: precisa carregar o QML e ficar no event loop (124 = timeout).
-          if timeout 5 env HOME="$RUNNER_TEMP/fakehome" QT_QPA_PLATFORM=offscreen ./build_ui/cloud-redirect-ui; then
+          if timeout 5 env XDG_CONFIG_HOME="$RUNNER_TEMP/fakehome/.config" \
+              XDG_DATA_HOME="$RUNNER_TEMP/fakehome/.local/share" \
+              QT_QPA_PLATFORM=offscreen ./build_ui/cloud-redirect-ui; then
             echo "UI exited before the timeout"; exit 1
           else
             code=$?
