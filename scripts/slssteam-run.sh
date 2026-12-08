@@ -60,7 +60,9 @@ garantir_pin() {
         return 0
     fi
     tmp="$(mktemp "${STEAM_CFG}.tmp.XXXXXX")" || die "impossivel escrever em $STEAM_DIR"
-    [ -f "$STEAM_CFG" ] && grep -vxE 'BootStrapperInhibitAll=.*|BootStrapperForceSelfUpdate=.*' "$STEAM_CFG" > "$tmp" || true
+    if [ -f "$STEAM_CFG" ]; then
+        grep -vxE 'BootStrapperInhibitAll=.*|BootStrapperForceSelfUpdate=.*' "$STEAM_CFG" > "$tmp" || true
+    fi
     printf 'BootStrapperInhibitAll=enable\nBootStrapperForceSelfUpdate=disable\n' >> "$tmp"
     mv -f "$tmp" "$STEAM_CFG" || die "falha ao gravar $STEAM_CFG"
     ok "steam.cfg travado"
@@ -98,7 +100,7 @@ injetar_no_launcher() {
             NR == 1 { print; printf "%s", bloco; next }
             { print }
         ' "$sh" > "$tmp"
-    elif grep -qF 'source "$STEAM_CLIENT"' "$sh"; then
+    elif grep -qF "source \"\$STEAM_CLIENT\"" "$sh"; then
         blk="$TMP/inject.sh"
         bloco_injecao "$blk"
         awk -v blkfile="$blk" '

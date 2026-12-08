@@ -131,12 +131,14 @@ _collect_desktops() { # $1 stage-dir
 
 _collect_client_crashes() { # $1 stage-dir $2 steam-root
 	local stage="$1" sr="$2" raw filtered f total=0 n
-	[ -n "$sr" ] && [ -d "$sr/logs" ] || { printf 0; return 0; }
+	if [ -z "$sr" ] || [ ! -d "$sr/logs" ]; then printf 0; return 0; fi
 	raw="$(mktemp "${TMPDIR:-/tmp}/slstools-diag-crash.XXXXXX" 2>/dev/null || true)"
 	[ -n "$raw" ] || { printf 0; return 0; }
 	filtered="${raw}.matches"
 	for f in "$sr/logs/console-linux.txt" "$sr/logs/console_log.txt" "$sr/logs/bootstrap_log.txt"; do
-		[ -f "$f" ] && [ -r "$f" ] || continue
+		if [ ! -f "$f" ] || [ ! -r "$f" ]; then continue; fi
+		# literal: procura o texto exato que a Steam grava no log
+		# shellcheck disable=SC2016
 		grep -F -e '"$STEAMROOT/$STEAMEXEPATH"' -- "$f" 2>/dev/null \
 			| grep -F 'steam.sh' 2>/dev/null > "$filtered" || true
 		n="$(wc -l < "$filtered" 2>/dev/null | tr -d '[:space:]')"
@@ -200,14 +202,30 @@ _collect_install_state() { # $1 stage-dir
 			[ -f "$bak" ] && printf '  backup: %s\n' "$bak"
 		done
 		printf '\nSLSsteam dir:\n'
-		ls -la "$HOME/.local/share/SLSsteam" 2>/dev/null | scrub || printf '  ausente\n'
+		if [ -d "$HOME/.local/share/SLSsteam" ]; then
+			find "$HOME/.local/share/SLSsteam" -maxdepth 1 -printf '%M %10s %f\n' | scrub
+		else
+			printf '  ausente\n'
+		fi
 		printf '  version: %s\n' "$(cat "$HOME/.local/share/SLSsteam/version" 2>/dev/null || echo ausente)"
 		printf '\nCloudRedirect dir:\n'
-		ls -la "$HOME/.local/share/CloudRedirect" 2>/dev/null | scrub || printf '  ausente\n'
+		if [ -d "$HOME/.local/share/CloudRedirect" ]; then
+			find "$HOME/.local/share/CloudRedirect" -maxdepth 1 -printf '%M %10s %f\n' | scrub
+		else
+			printf '  ausente\n'
+		fi
 		printf '\nPlugins SLSsteam:\n'
-		ls "$HOME/.config/SLSsteam/plugins" 2>/dev/null || printf '  ausente\n'
+		if [ -d "$HOME/.config/SLSsteam/plugins" ]; then
+			find "$HOME/.config/SLSsteam/plugins" -maxdepth 1 -mindepth 1 -printf '%f\n'
+		else
+			printf '  ausente\n'
+		fi
 		printf '\nsteam.cfg:\n'
-		cat "$HOME/.local/share/Steam/steam.cfg" 2>/dev/null | scrub || printf '  ausente\n'
+		if [ -f "$HOME/.local/share/Steam/steam.cfg" ]; then
+			scrub < "$HOME/.local/share/Steam/steam.cfg"
+		else
+			printf '  ausente\n'
+		fi
 		printf '\nconfig.yaml (header):\n'
 		head -5 "$HOME/.config/SLSsteam/config.yaml" 2>/dev/null | scrub
 		printf '\nSO: %s\n' "$(grep PRETTY_NAME /etc/os-release 2>/dev/null | cut -d= -f2-)"
