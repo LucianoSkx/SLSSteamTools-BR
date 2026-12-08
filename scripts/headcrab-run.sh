@@ -7,7 +7,8 @@
 set -euo pipefail
 
 HEADCRAB_URL="${HEADCRAB_URL:-https://headcrab.pages.dev}"
-STEAM_SH="$HOME/.local/share/Steam/steam.sh"
+STEAM_DIR="$HOME/.local/share/Steam"
+STEAM_SH="$STEAM_DIR/steam.sh"
 CR_DIR="$HOME/.local/share/CloudRedirect"
 CR_APP_DIR="$CR_DIR/app"
 HOOK_SO="$CR_DIR/cloud_redirect.so"
@@ -19,6 +20,10 @@ info() { printf "${c_cyan}[info]${c_reset} %s\n" "$*"; }
 ok()   { printf "${c_green}[ ok ]${c_reset} %s\n" "$*"; }
 warn() { printf "${c_yellow}[aviso]${c_reset} %s\n" "$*" >&2; }
 die()  { printf "${c_red}[erro]${c_reset} %s\n" "$*" >&2; exit 1; }
+
+cliente_64() {
+    [ -x "$STEAM_DIR/steamrt64/steam" ] && [ -e "$STEAM_DIR/.steam-enable-steamrt64-client" ]
+}
 
 command -v sha256sum >/dev/null 2>&1 || die "falta o comando sha256sum (coreutils)"
 TMP="$(mktemp -d)"
@@ -99,6 +104,14 @@ garantir_hook_no_launcher() {
 # Hook e CLI vem da release `latest` deste repo; só troca quando o arquivo muda.
 atualizar_cloudredirect() {
     local nome tmp alvo mudou=0 sums expected actual
+    if cliente_64; then
+        if [ -x "$HOOK_SO" ]; then
+            ok "cliente Steam 64-bit: mantendo hook e CLI compilados localmente"
+        else
+            warn "cliente Steam 64-bit sem hook instalado; rode scripts/install.sh"
+        fi
+        return 0
+    fi
     mkdir -p "$CR_DIR" "$CR_APP_DIR"
     sums="$TMP/SHA256SUMS"
     curl -fsSL --retry 3 --connect-timeout 15 -o "$sums" "$CR_SUMS_URL" \

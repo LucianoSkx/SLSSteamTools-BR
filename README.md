@@ -44,11 +44,15 @@ O script tem três partes:
 Steam e SLSsteam são do h3adcr-b — se ele mudar, acompanham sozinhos, nada é
 duplicado aqui.
 
-Requisitos da parte 2: `curl`, `git`, `cmake` e Qt6 em desenvolvimento (Core,
-Quick, QuickControls2, DBus, Network). Só Steam nativa; flatpak não é suportada.
+Requisitos da parte 2: `curl`, `git`, `cmake`, um compilador C++ e Qt6 em
+desenvolvimento (Core, Quick, QuickControls2, DBus, Network). No cliente Steam
+64-bit o hook e a CLI são compilados do fonte na hora; no cliente 32-bit o
+instalador baixa os binários da release. Só Steam nativa; flatpak não é
+suportada.
 
 O hook só é carregado quando o SLSsteam está com `DisableCloud: no` no
-`~/.config/SLSsteam/config.yaml` (padrão do h3adcr-b).
+`~/.config/SLSsteam/config.yaml` (o instalador ajusta esse valor; o template do
+h3adcr-b vem com `yes`).
 
 Os plugins Lua (spacebunny, styx, lobster, lettuce) são baixados e instalados
 pelo ASSella, junto com `Plugins: yes` e as seções
@@ -158,8 +162,8 @@ CloudRedirect exibe "Não implantado" na aba **Instalação** e o botão
 ## Compilar o hook de 32 bits
 
 O CI compila o `cloud_redirect.so` e a CLI a cada push na `main`, em container
-glibc-2.35, e publica na release `latest`. É de lá que o instalador baixa. Para
-recompilar localmente, é preciso podman ou docker:
+glibc-2.35, e publica na release `latest`. É de lá que o instalador baixa no
+cliente 32-bit. Para recompilar localmente, é preciso podman ou docker:
 
 ```sh
 ./build.sh
