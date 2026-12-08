@@ -2,15 +2,14 @@
 
 Instalador do CloudRedirect pt-BR (hook 32-bit + CLI + UI Qt6). Bash + C++/Qt6 + Lua de terceiros.
 
-Escopo: este repo instala **apenas** o CloudRedirect. Steam e SLSsteam são responsabilidade do [h3adcr-b](https://github.com/Deadboy666/h3adcr-b): `scripts/headcrab-run.sh` baixa `headcrab.pages.dev`, neutraliza as chamadas `crinstall` (instalaria o app CloudRedirect flatpak e baixaria o hook/CLI dele por cima) e `SetupHeadcrab_Updater` (sobrescreveria o atalho deste repo) e roda. **Nenhum script instala flatpak.** Do h3adcr-b vêm também o pin do cliente (`scripts/pin-client.sh`, só `steam.cfg`) e a entrada de menu do Headcrab Updater (`scripts/install-updater.sh`). `dgsc`, manifestos, `steam.sh` e `config.yaml` do SLSsteam não são implementados aqui.
+Escopo: este repo instala o **CloudRedirect** e mantém o **SLSsteam**: baixa a release oficial (AceSLS), instala `.so`/`tools`/`config.yaml` padrão/netsock, injeta `LD_AUDIT` (SLSsteam) e `LD_PRELOAD` (CloudRedirect) no `steam.sh` e trava o cliente em `steam.cfg`. **Nenhum script instala flatpak e o h3adcr-b não é mais usado.**
 
 ## Layout
 
-- `scripts/headcrab-run.sh` — único caminho para o h3adcr-b; aborta se as chamadas `crinstall`/`SetupHeadcrab_Updater` sumirem do script do upstream e, depois de rodar, sincroniza hook/CLI com a release `latest` (só o que mudou, valida ELF 32-bit) e recoloca a linha `INJECT_CR` (LD_PRELOAD do hook) no `steam.sh` que o upstream reescreve — sem ela a Steam sobe sem o CloudRedirect (o upstream só injeta via flatpak); a UI não é recompilada por ele
-- `scripts/install.sh` — roda `headcrab-run.sh` → baixa `cloud_redirect.so`/`cloud_redirect_cli` da release `latest` → compila a UI Qt6 → instala ícones e `.desktop` → instala o Headcrab Updater
+- `scripts/slssteam-run.sh` — baixa a release oficial do SLSsteam, instala `SLSsteam.so`/`tools`/`config.yaml` (só se ausente)/netsock, desativa o wrapper antigo do `setup.sh`, cria/atualiza `steam.cfg` e injeta `LD_AUDIT` + `LD_PRELOAD` no `steam.sh` (âncora `STEAM_DEBUGGER=` do script da Valve ou `source "$STEAM_CLIENT"` de wrapper antigo)
+- `scripts/install.sh` — roda `slssteam-run.sh` → ajusta `Plugins: no`/`DisableCloud: no` → instala o hook/CLI (cliente 64-bit compila do fonte; 32-bit baixa a release) → compila a UI Qt6 → instala ícones e `.desktop` → `kbuildsycoca6` → garante a linha `INJECT_CR`
 - `scripts/toggle-plugins.sh` — standalone, instalável via `curl | bash`; mexe só em `Plugins: yes/no`
-- `scripts/pin-client.sh` — standalone; `pin` (padrão)/`unpin`/`status`, mexe só em `~/.steam/steam/steam.cfg` e lê a build compatível do script do h3adcr-b (fallback `1794424036`)
-- `scripts/install-updater.sh` — standalone; `.desktop` + ícone do Headcrab Updater (Exec chama `headcrab-run.sh`), `--remove` desfaz
+- `scripts/pin-client.sh` — standalone; `pin` (padrão)/`unpin`/`status`, mexe só em `~/.steam/steam/steam.cfg` e compara com a build compatível `1794536281` (override `CR_CLIENT_VERSION`)
 - `src/`, `ui-linux/` — código próprio (hook C++ 32-bit + UI Qt6/QML em pt-BR)
 - `cloud_redirect.so`, `cloud_redirect_cli` — artefatos i386 fora do git: o instalador baixa da release `latest`, publicada pelo CI a cada push na `main`; `./build.sh` gera uma cópia local ignorada pelo git
 - `test/` (shell, registrado no ctest) e `tests/` (C++, declarados no CMake só se o `.cpp` existir)
@@ -20,9 +19,9 @@ Escopo: este repo instala **apenas** o CloudRedirect. Steam e SLSsteam são resp
 - `#!/usr/bin/env bash` + `set -euo pipefail` (exceto `diagnose.sh`, que coleta diagnóstico e segue após falha), helpers `info/ok/warn/die` com cor
 - Sem comentários no corpo do código (shebang, cabeçalho de uso e heredocs preservados)
 - Scripts standalone: autocontidos, sem depender de checkout (fallback para `raw.githubusercontent.com/.../$BRANCH/...`, `BRANCH="${CR_BRANCH:-main}"`)
-- Download é atômico (`baixar`: temp + `mv`); `HEADCRAB_URL` permite apontar o instalador do upstream para um stub em teste
-- `install.sh` não edita `config.yaml` do SLSsteam, `steam.sh` nem `steam.cfg`: se o hook não estiver no launcher, ele apenas avisa (o h3adcr-b liga com `DisableCloud: no`)
-- `uninstall.sh` remove só o CloudRedirect (hook, CLI, UI, ícones, `.desktop`) e a entrada `headcrab.desktop` apontando para a URL raw deste repo; Steam/SLSsteam ficam intactos
+- Download é atômico (`baixar`: temp + `mv`); `SLS_TAG`/`SLS_REPO_URL`/`NETSOCK_URL` permitem testar o `slssteam-run.sh` sem rede
+- `install.sh` ajusta `Plugins: no` e `DisableCloud: no` no `config.yaml` e garante a linha `INJECT_CR`; `steam.cfg` e as linhas de injeção vêm do `slssteam-run.sh`
+- `uninstall.sh` remove só o CloudRedirect (hook, CLI, UI, ícones, `.desktop`) e a entrada antiga `headcrab.desktop`, se existir; Steam/SLSsteam ficam intactos
 - Somente Steam nativo (`~/.local/share/...`); flatpak não é suportada
 - SLSsteam espera `Plugins: yes/no` (não `on/off`); os plugins Lua vêm do ASSella, e o `lobster.lua` lê as seções `AdditionalDepots:` e `DecryptionKeys:` (vazias bastam)
 - Guard de sinal do hook só via `src/common/crash_guard.h` (`CrashGuard`, jmp_buf por thread, um handler por processo); não reimplementar
@@ -38,7 +37,7 @@ Escopo: este repo instala **apenas** o CloudRedirect. Steam e SLSsteam são resp
 - `bash -n` em todo `.sh` alterado
 - `./build.sh` (podman/docker) reconstrói o `.so` i386; `ctest --test-dir build_host` tem que fechar 10/10 e `ctest --test-dir build` (LINUX_32BIT) 11/11
 - CI em `.github/workflows/ci.yml` roda os dois conjuntos em Ubuntu 22.04; o job `linux32` usa o `Dockerfile.builder`
-- Teste funcional com `HOME` falso (ex.: `HOME=/tmp/fakehome HEADCRAB_URL=file:///tmp/stub.sh ./scripts/install.sh`), nunca rodar `install.sh` real sem o usuário pedir (mata a Steam, recompila Qt)
+- Teste funcional com `HOME` falso (ex.: `HOME=/tmp/fakehome ./scripts/install.sh`), nunca rodar `install.sh` real sem o usuário pedir (mata a Steam, recompila Qt)
 - `toggle off/on` precisa resultar em `Plugins: no/yes` literal
 - Antes de dizer pronto: o `.so` da release `latest` e os instalados em `~/.local/share/CloudRedirect/` e `~/.local/share/cloud_redirect/` têm que ser o mesmo binário
 

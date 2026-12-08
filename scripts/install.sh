@@ -67,6 +67,8 @@ checar_requisitos() {
     for cmd in curl git cmake sha256sum; do
         command -v "$cmd" >/dev/null 2>&1 || { warn "falta o comando: $cmd"; falta=1; }
     done
+    command -v 7z >/dev/null 2>&1 || command -v 7zz >/dev/null 2>&1 \
+        || { warn "falta o comando: 7z (pacote 7zip)"; falta=1; }
     [ "$falta" -eq 0 ] || die "instale as dependencias acima e rode de novo"
 
     if [ -d "$FlatpakSteamInstallDir" ]; then
@@ -78,10 +80,10 @@ checar_requisitos() {
         || die "Qt6 (Core/Quick/QuickControls2/DBus/Network) nao encontrado; instale o pacote de desenvolvimento"
 }
 
-rodar_headcrab() {
-    titulo "1/3  Steam + SLSsteam (h3adcr-b)"
-    baixar "$CR_RAW/scripts/headcrab-run.sh" "$TMP/headcrab-run.sh"
-    bash "$TMP/headcrab-run.sh"
+rodar_slssteam() {
+    titulo "1/2  SLSsteam"
+    baixar "$CR_RAW/scripts/slssteam-run.sh" "$TMP/slssteam-run.sh"
+    bash "$TMP/slssteam-run.sh"
 }
 
 obter_fonte_cr() {
@@ -121,7 +123,7 @@ instalar_hook_64() {
 }
 
 instalar_cr() {
-    titulo "2/3  CloudRedirect"
+    titulo "2/2  CloudRedirect"
     obter_fonte_cr
     mkdir -p "$CloudRedirectDir" "$CloudRedirectAppDir" "$ApplicationDirectory"
 
@@ -181,12 +183,6 @@ EOF
     ok "hook, CLI e UI instalados em $CloudRedirectDir"
 }
 
-instalar_updater() {
-    titulo "3/3  Headcrab Updater"
-    baixar "$CR_RAW/scripts/install-updater.sh" "$TMP/install-updater.sh"
-    bash "$TMP/install-updater.sh" || die "falha ao instalar o Headcrab Updater"
-}
-
 garantir_launcher() {
     local launcher="$SteamInstallDir/steam.sh" tmp cr exp_ln
     [ -f "$launcher" ] || { warn "steam.sh nao encontrado; hook nao religado"; return 0; }
@@ -232,10 +228,9 @@ ajustar_sls_config() {
 main() {
     printf "${c_bold}CloudRedirect pt-BR${c_reset}\n"
     checar_requisitos
-    rodar_headcrab
+    rodar_slssteam
     ajustar_sls_config
     instalar_cr
-    instalar_updater
     garantir_launcher
 
     printf "\n"

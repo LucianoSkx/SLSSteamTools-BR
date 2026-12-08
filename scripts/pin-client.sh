@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Trava a atualizacao do cliente Steam (steam.cfg) e compara a versao instalada
-# com a compativel com o SLSsteam. Mecanismo portado do h3adcr-b.
+# com a build compativel com o SLSsteam.
 #
 # Uso:  curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash
 #       ./scripts/pin-client.sh [pin|unpin|status]
@@ -9,8 +9,7 @@ set -euo pipefail
 STEAM_DIR="$HOME/.steam/steam"
 FLATPAK_DIR="$HOME/.var/app/com.valvesoftware.Steam/.steam/steam"
 ARQ_CFG="$STEAM_DIR/steam.cfg"
-HEADCRAB_URL="${HEADCRAB_URL:-https://headcrab.pages.dev}"
-CLIENTE_COMPATIVEL_PADRAO=1794424036
+CLIENTE_COMPATIVEL=1794536281
 
 c_reset='\033[0m'; c_green='\033[1;32m'; c_yellow='\033[1;33m'
 c_red='\033[1;31m'; c_cyan='\033[1;36m'
@@ -60,15 +59,8 @@ versao_cliente() {
     return 1
 }
 
-# O h3adcr-b baixa o cliente para a build que ele declara no proprio script.
-compativel_upstream() {
-    local v=""
-    [ -n "${CR_CLIENT_VERSION:-}" ] && { printf '%s\n' "$CR_CLIENT_VERSION"; return 0; }
-    if command -v curl >/dev/null 2>&1; then
-        v="$(curl -fsSL --max-time 10 "$HEADCRAB_URL" 2>/dev/null \
-            | sed -n 's/.*HeadcrabCompatibleClientVer=\([0-9][0-9]*\).*/\1/p' | head -n1)" || v=""
-    fi
-    printf '%s\n' "${v:-$CLIENTE_COMPATIVEL_PADRAO}"
+compativel_slssteam() {
+    printf '%s\n' "${CR_CLIENT_VERSION:-$CLIENTE_COMPATIVEL}"
 }
 
 travar() {
@@ -118,12 +110,12 @@ estado() {
         warn "manifesto do cliente nao encontrado em $STEAM_DIR/package"
         return 0
     fi
-    compat="$(compativel_upstream)"
+    compat="$(compativel_slssteam)"
     info "cliente Steam: $versao (compativel com SLSsteam: $compat)"
     if [ "$versao" = "$compat" ]; then
         ok "versao do cliente compativel"
     else
-        warn "cliente fora da versao compativel; rode o Headcrab Updater para realinhar"
+        warn "cliente fora da versao compativel; o SLSsteam pode nao carregar"
     fi
     if [ -f "$ARQ_CFG" ] && grep -qx 'BootStrapperInhibitAll=enable' "$ARQ_CFG"; then
         ok "atualizacao do cliente travada"

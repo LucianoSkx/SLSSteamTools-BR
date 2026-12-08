@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Removedor do CloudRedirect pt-BR (hook, CLI, UI e entrada de menu).
-# Steam e SLSsteam nao sao tocados: eles pertencem ao h3adcr-b.
+# Steam e SLSsteam nao sao tocados; so o CloudRedirect sai.
 set -euo pipefail
 
 DIR_DADOS="$HOME/.local/share"
@@ -32,7 +32,7 @@ Uso: curl -fsSL <url> | bash -s -- [opcoes]
      ./scripts/uninstall.sh [opcoes]
 
 Apaga o hook, a CLI e a UI do CloudRedirect, os icones e a entrada de menu.
-Steam, SLSsteam e o launcher ficam como estao (responsabilidade do h3adcr-b).
+Steam, SLSsteam e o launcher ficam como estao.
 
 Nao apaga dados: config, tokens OAuth, saves, backups e logs do CloudRedirect
 continuam em ~/.config/CloudRedirect.
@@ -78,18 +78,20 @@ main() {
     run_cmd rm -rf "$DIR_CR"
     ok "hook, CLI, UI, icones e entrada de menu removidos"
 
-    if [ -f "$DIR_APPS/headcrab.desktop" ] \
-        && grep -q 'raw.githubusercontent.com/Deadboy666/h3adcr-b' "$DIR_APPS/headcrab.desktop"; then
+    if [ -f "$DIR_APPS/headcrab.desktop" ]; then
         run_cmd rm -f "$DIR_APPS/headcrab.desktop" "$DIR_ICONES/48x48/apps/headcrab.png"
-        ok "entrada do Headcrab Updater removida"
+        ok "entrada antiga do Headcrab Updater removida"
+    fi
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        run_cmd kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
     fi
 
     warn "intactos: ~/.config/CloudRedirect (config, tokens, saves, backups e logs)"
-    warn "intactos: Steam, SLSsteam e o launcher (o h3adcr-b cuida deles)"
+    warn "intactos: Steam, SLSsteam e o launcher"
     if [ -f "$HOME/.steam/steam/steam.sh" ] \
         && grep -q 'CloudRedirect/cloud_redirect.so' "$HOME/.steam/steam/steam.sh"; then
-        warn "o launcher ainda aponta para o .so removido; e inofensivo (o loader so avisa),"
-        warn "e ele volta ao normal na proxima execucao do h3adcr-b"
+        warn "o steam.sh ainda aponta para o .so removido; e inofensivo (o loader so avisa)"
+        warn "para limpar, remova as linhas INJECT_CR/export \$INJECT_CR de steam.sh"
     fi
 
     if command -v flatpak >/dev/null 2>&1; then

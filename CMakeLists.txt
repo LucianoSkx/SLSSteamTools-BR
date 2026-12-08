@@ -223,8 +223,8 @@ add_test(NAME cli_folder_provider_test
                  $<TARGET_FILE:cloud_redirect_cli>)
 add_test(NAME pin_client_test
     COMMAND bash ${CMAKE_SOURCE_DIR}/test/pin_client_test.sh)
-add_test(NAME headcrab_run_test
-    COMMAND bash ${CMAKE_SOURCE_DIR}/test/headcrab_run_test.sh)
+add_test(NAME slssteam_run_test
+    COMMAND bash ${CMAKE_SOURCE_DIR}/test/slssteam_run_test.sh)
 add_executable(cloud_paths_tests test/cloud_paths_tests.cpp
     src/common/cloud_paths.cpp)
 target_include_directories(cloud_paths_tests PRIVATE src/common)
