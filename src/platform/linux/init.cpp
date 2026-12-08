@@ -579,6 +579,10 @@ static void* DeferredInitThread(void*)
         Log::Error("Init aborted: steamclient.so not mapped within wait window");
         return nullptr;
     }
+    // The 64-bit client re-execs itself after the bootstrap; the LD_PRELOAD has
+    // to survive that handover, so only stop propagating once we are the process
+    // that actually mapped steamclient.so.
+    CleanLdPreload();
     DebugLog("[CR] DeferredInit: starting\n");
 
     // Install crash guard so a bad memory read aborts correctly
@@ -610,9 +614,6 @@ static void OnLoad()
     std::string proc = GetProcessName();
     if (proc != "steam" && !SteamclientMapped())
         return;
-
-    // Clean ourselves from LD_PRELOAD so child processes don't inherit us
-    CleanLdPreload();
 
     EnsureLogInit();
     DebugLog("[CR] OnLoad: target process (steam), spawning deferred init thread\n");
