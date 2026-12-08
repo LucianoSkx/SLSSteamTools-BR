@@ -11,7 +11,6 @@ STEAM_SH="$STEAM_DIR/steam.sh"
 STEAM_CFG="$STEAM_DIR/steam.cfg"
 SLS_DIR="$HOME/.local/share/SLSsteam"
 SLS_CFG_DIR="$HOME/.config/SLSsteam"
-CR_SO="$HOME/.local/share/CloudRedirect/cloud_redirect.so"
 SLS_REPO_URL="${SLS_REPO_URL:-https://github.com/AceSLS/SLSsteam}"
 NETSOCK_URL="${NETSOCK_URL:-https://runn.i.ng/yesyes0649/steamnetsock-patch/releases/download/latest/fix.so}"
 SLS_TAG="${SLS_TAG:-}"
@@ -118,7 +117,7 @@ injetar_no_launcher() {
 }
 
 main() {
-    local arch tag asset sete z
+    local arch tag asset sete
     [ -d "$STEAM_DIR" ] || die "Steam nativa nao encontrada em $STEAM_DIR"
     [ -d "$HOME/.var/app/com.valvesoftware.Steam" ] && die "Steam flatpak detectada; este script so suporta Steam nativa"
     cliente_64 || die "o SLSsteam atual so publica x86_64 para o cliente Steam 64-bit"

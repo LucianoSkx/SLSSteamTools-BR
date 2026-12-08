@@ -111,7 +111,8 @@ _collect_steam_logs() { # $1 stage-dir $2 steam-root
 
 _collect_desktops() { # $1 stage-dir
 	[ "$DIAG_SKIP_DESKTOPS" = "1" ] && return 0
-	local stage="$1" dest="$stage/steam-desktops.txt"
+	local stage="$1"
+	local dest="$stage/steam-desktops.txt"
 	local raw; raw="$(mktemp "${TMPDIR:-/tmp}/slstools-diag-desk.XXXXXX")" || return 0
 	local found=0 f
 	while IFS= read -r -d '' f; do

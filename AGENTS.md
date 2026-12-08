@@ -35,7 +35,7 @@ Escopo: este repo instala o **CloudRedirect** e mantém o **SLSsteam**: baixa a 
 ## Verificação
 
 - `bash -n` em todo `.sh` alterado
-- `./build.sh` (podman/docker) reconstrói o `.so` i386; o hook 64-bit sai de `cmake -S . -B build64`; `ctest --test-dir build_host` e `ctest --test-dir build` (LINUX_32BIT) tem que passar inteiros
+- `./build.sh` (podman/docker) reconstrói o `.so` i386; o hook 64-bit sai de `cmake -S . -B build64`; `ctest --test-dir build_host` e `ctest --test-dir build` (LINUX_32BIT) tem que passar inteiros; `shellcheck -S warning scripts/*.sh test/*.sh` tambem
 - CI em `.github/workflows/ci.yml` roda os dois conjuntos em Ubuntu 22.04; o job `linux32` usa o `Dockerfile.builder`
 - Teste funcional com `HOME` falso (ex.: `HOME=/tmp/fakehome ./scripts/install.sh`), nunca rodar `install.sh` real sem o usuário pedir (mata a Steam, recompila Qt)
 - `toggle off/on` precisa resultar em `Plugins: no/yes` literal
