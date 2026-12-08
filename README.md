@@ -49,8 +49,8 @@ Para atualizar, rode o mesmo comando de novo.
 
 O hook só é carregado quando o SLSsteam está com `DisableCloud: no` no
 `~/.config/SLSsteam/config.yaml` (o instalador ajusta esse valor; o template do
-SLSsteam vem com `yes`). O instalador também força `Plugins: no`: os plugins
-Lua do SLSsteam dependem do ASSella, que este projeto não usa.
+SLSsteam vem com `yes`). O instalador mantém `Plugins: yes` no
+`config.yaml`; os plugins Lua do SLSsteam dependem do ASSella.
 
 Os plugins Lua (spacebunny, styx, lobster, lettuce) são baixados e instalados
 pelo ASSella, junto com `Plugins: yes` e as seções
