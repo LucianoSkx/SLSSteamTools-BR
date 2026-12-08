@@ -68,6 +68,7 @@ grep -qx 'BootStrapperForceSelfUpdate=disable' "$home/.steam/steam/steam.cfg" ||
 sh="$home/.steam/steam/steam.sh"
 grep -q 'INJECT_SLS=' "$sh" || { cat "$tmp/out"; echo "INJECT_SLS ausente"; exit 1; }
 grep -q 'INJECT_CR=' "$sh" || { cat "$tmp/out"; echo "INJECT_CR ausente"; exit 1; }
+[ "$(head -5 "$sh" | grep -c 'INJECT_')" = "4" ] || { cat "$tmp/out"; echo "injecao fora do topo do steam.sh"; exit 1; }
 bash -n "$sh" || { echo "steam.sh invalido"; exit 1; }
 
 rodar "$home"

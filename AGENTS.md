@@ -6,7 +6,7 @@ Escopo: este repo instala o **CloudRedirect** e mantém o **SLSsteam**: baixa a 
 
 ## Layout
 
-- `scripts/slssteam-run.sh` — baixa a release oficial do SLSsteam, instala `SLSsteam.so`/`tools`/`config.yaml` (só se ausente)/netsock, desativa o wrapper antigo do `setup.sh`, cria/atualiza `steam.cfg` e injeta `LD_AUDIT` + `LD_PRELOAD` no `steam.sh` (âncora `STEAM_DEBUGGER=` do script da Valve ou `source "$STEAM_CLIENT"` de wrapper antigo)
+- `scripts/slssteam-run.sh` — baixa a release oficial do SLSsteam, instala `SLSsteam.so`/`tools`/`config.yaml` (só se ausente)/netsock, desativa o wrapper antigo do `setup.sh`, cria/atualiza `steam.cfg` e injeta `LD_AUDIT` + `LD_PRELOAD` no topo do `steam.sh` (após o shebang: o caminho 64-bit do script da Valve retorna antes do fim; se já houver `INJECT_SLS`, só acrescenta o `INJECT_CR`)
 - `scripts/install.sh` — roda `slssteam-run.sh` → ajusta `Plugins: no`/`DisableCloud: no` → instala o hook/CLI (cliente 64-bit compila do fonte; 32-bit baixa a release) → compila a UI Qt6 → instala ícones e `.desktop` → `kbuildsycoca6` → garante a linha `INJECT_CR`
 - `scripts/toggle-plugins.sh` — standalone, instalável via `curl | bash`; mexe só em `Plugins: yes/no`
 - `scripts/pin-client.sh` — standalone; `pin` (padrão)/`unpin`/`status`, mexe só em `~/.steam/steam/steam.cfg` e compara com a build compatível `1794536281` (override `CR_CLIENT_VERSION`)

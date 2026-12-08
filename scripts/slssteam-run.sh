@@ -91,12 +91,12 @@ injetar_no_launcher() {
             /export .*INJECT_SLS/ { print; print "        " exp_cr; next }
             { print }
         ' "$sh" > "$tmp"
-    elif grep -qF 'STEAM_DEBUGGER=${DEBUGGER-}' "$sh"; then
+    elif head -n1 "$sh" | grep -q '^#!'; then
         blk="$TMP/inject.sh"
         bloco_injecao "$blk"
         awk -v blkfile="$blk" '
             BEGIN { while ((getline linha < blkfile) > 0) bloco = bloco linha "\n" }
-            /^[[:space:]]*STEAM_DEBUGGER=/ { printf "%s", bloco }
+            NR == 1 { print; printf "%s", bloco; next }
             { print }
         ' "$sh" > "$tmp"
     elif grep -qF 'source "$STEAM_CLIENT"' "$sh"; then
