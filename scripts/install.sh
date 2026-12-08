@@ -173,6 +173,9 @@ EOF
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database -q "$ApplicationDirectory" >/dev/null 2>&1 || true
     fi
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    fi
     ok "hook, CLI e UI instalados em $CloudRedirectDir"
 }
 
