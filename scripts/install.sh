@@ -149,9 +149,11 @@ instalar_cr() {
     install -m 755 "$FONTE_CR/ui-linux/build/cloud-redirect-ui" "$CloudRedirectAppDir/cloud-redirect-ui"
 
     local tam
-    for tam in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
-        mkdir -p "$IconRoot/$tam/apps"
-        install -m 644 "$FONTE_CR/ui-linux/src/cloudredirect.png" "$IconRoot/$tam/apps/cloudredirect.png"
+    for tam in 16 24 32 48 64 128 256 512; do
+        mkdir -p "$IconRoot/${tam}x${tam}/apps"
+        install -m 644 "$FONTE_CR/ui-linux/src/icons/cloudredirect-$tam.png" \
+            "$IconRoot/${tam}x${tam}/apps/cloudredirect.png" \
+            || die "icone de ${tam}px ausente em ui-linux/src/icons"
     done
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
         gtk-update-icon-cache -f -t "$IconRoot" >/dev/null 2>&1 || true
