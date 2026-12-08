@@ -1,17 +1,17 @@
 # slssteamtools-BR
 
-Instalador do CloudRedirect pt-BR (hook 32-bit + CLI + UI Qt6). Bash + C++/Qt6 + Lua de terceiros.
+Instalador do CloudRedirect pt-BR (hook 32/64-bit + CLI + UI Qt6). Bash + C++/Qt6 + Lua de terceiros.
 
 Escopo: este repo instala o **CloudRedirect** e mantém o **SLSsteam**: baixa a release oficial (AceSLS), instala `.so`/`tools`/`config.yaml` padrão/netsock, injeta `LD_AUDIT` (SLSsteam) e `LD_PRELOAD` (CloudRedirect) no `steam.sh` e trava o cliente em `steam.cfg`. **Nenhum script instala flatpak e o h3adcr-b não é mais usado.**
 
 ## Layout
 
 - `scripts/slssteam-run.sh` — baixa a release oficial do SLSsteam, instala `SLSsteam.so`/`tools`/`config.yaml` (só se ausente)/netsock, desativa o wrapper antigo do `setup.sh`, cria/atualiza `steam.cfg` e injeta `LD_AUDIT` + `LD_PRELOAD` no topo do `steam.sh` (após o shebang: o caminho 64-bit do script da Valve retorna antes do fim; se já houver `INJECT_SLS`, só acrescenta o `INJECT_CR`)
-- `scripts/install.sh` — roda `slssteam-run.sh` → ajusta `Plugins: yes`/`DisableCloud: no` → instala o hook/CLI (cliente 64-bit compila do fonte; 32-bit baixa a release) → compila a UI Qt6 → instala ícones e `.desktop` → `kbuildsycoca6` → garante a linha `INJECT_CR`
+- `scripts/install.sh` — roda `slssteam-run.sh` → ajusta `Plugins: yes`/`DisableCloud: no` → baixa hook/CLI 32-bit ou 64-bit e a UI da release `latest` (64-bit valida ELFCLASS64) e, se faltar o binário, compila do fonte → instala ícones e `.desktop` → `kbuildsycoca6` → garante a linha `INJECT_CR`
 - `scripts/toggle-plugins.sh` — standalone, instalável via `curl | bash`; mexe só em `Plugins: yes/no`
 - `scripts/pin-client.sh` — standalone; `pin` (padrão)/`unpin`/`status`, mexe só em `~/.steam/steam/steam.cfg` e compara com a build compatível `1794536281` (override `CR_CLIENT_VERSION`)
-- `src/`, `ui-linux/` — código próprio (hook C++ 32-bit + UI Qt6/QML em pt-BR)
-- `cloud_redirect.so`, `cloud_redirect_cli` — artefatos i386 fora do git: o instalador baixa da release `latest`, publicada pelo CI a cada push na `main`; `./build.sh` gera uma cópia local ignorada pelo git
+- `src/`, `ui-linux/` — código próprio (hook C++ 32/64-bit + UI Qt6/QML em pt-BR)
+- `cloud_redirect.so`, `cloud_redirect_cli`, `cloud_redirect64.so`, `cloud_redirect_cli64`, `cloud_redirect_ui` — artefatos fora do git: o instalador baixa da release `latest`, publicada pelo CI a cada push na `main`; `./build.sh` gera a cópia 32-bit local (ignorada pelo git)
 - `test/` (shell, registrado no ctest) e `tests/` (C++, declarados no CMake só se o `.cpp` existir)
 
 ## Scripts shell
@@ -35,7 +35,7 @@ Escopo: este repo instala o **CloudRedirect** e mantém o **SLSsteam**: baixa a 
 ## Verificação
 
 - `bash -n` em todo `.sh` alterado
-- `./build.sh` (podman/docker) reconstrói o `.so` i386; `ctest --test-dir build_host` tem que fechar 10/10 e `ctest --test-dir build` (LINUX_32BIT) 11/11
+- `./build.sh` (podman/docker) reconstrói o `.so` i386; o hook 64-bit sai de `cmake -S . -B build64`; `ctest --test-dir build_host` e `ctest --test-dir build` (LINUX_32BIT) tem que passar inteiros
 - CI em `.github/workflows/ci.yml` roda os dois conjuntos em Ubuntu 22.04; o job `linux32` usa o `Dockerfile.builder`
 - Teste funcional com `HOME` falso (ex.: `HOME=/tmp/fakehome ./scripts/install.sh`), nunca rodar `install.sh` real sem o usuário pedir (mata a Steam, recompila Qt)
 - `toggle off/on` precisa resultar em `Plugins: no/yes` literal

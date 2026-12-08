@@ -2,10 +2,9 @@
 # ============================================================================
 #  Instalador do CloudRedirect pt-BR (hook + CLI + UI Qt6).
 #
-#  Steam e SLSsteam NAO sao instalados aqui: quem cuida disso e o instalador
-#  do h3adcr-b, chamado por este script. Aqui entram apenas o cloud_redirect.so
-#  e o cloud_redirect_cli deste repositorio, a UI Qt6 nativa, os icones e a
-#  entrada de menu.
+#  Steam e SLSsteam NAO sao instalados aqui: quem cuida disso e o
+#  slssteam-run.sh, chamado por este script. Aqui entram apenas o hook, a CLI
+#  e a UI Qt6 deste repositorio, os icones e a entrada de menu.
 #
 #  Uso:  curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/install.sh | bash
 # ============================================================================
@@ -27,6 +26,9 @@ CR_REL="https://github.com/LucianoSkx/SLSSteamTools-BR/releases/download/latest"
 CR_RAW="https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/$CR_BRANCH"
 CloudRedirectLib="$CR_REL/cloud_redirect.so"
 CloudRedirectCLI="$CR_REL/cloud_redirect_cli"
+CloudRedirectLib64="$CR_REL/cloud_redirect64.so"
+CloudRedirectCLI64="$CR_REL/cloud_redirect_cli64"
+CloudRedirectUI="$CR_REL/cloud_redirect_ui"
 CloudRedirectSums="$CR_REL/SHA256SUMS"
 
 # ── Cores e mensagens ──────────────────────────────────────────────────────
@@ -51,8 +53,8 @@ baixar() {
 
 # Baixa conferindo o SHA256 publicado junto do artefato.
 baixar_verificado() {
-    local url="$1" alvo="$2" nome expected actual
-    nome="$(basename "$alvo")"
+    local url="$1" alvo="$2" nome="${3:-}" expected actual
+    [ -n "$nome" ] || nome="$(basename "$alvo")"
     baixar "$url" "$TMP/$nome"
     baixar "$CloudRedirectSums" "$TMP/SHA256SUMS"
     expected="$(awk -v f="$nome" '$2 == f { print $1 }' "$TMP/SHA256SUMS")"
@@ -64,7 +66,7 @@ baixar_verificado() {
 
 checar_requisitos() {
     local falta=0 cmd
-    for cmd in curl git cmake sha256sum; do
+    for cmd in curl sha256sum; do
         command -v "$cmd" >/dev/null 2>&1 || { warn "falta o comando: $cmd"; falta=1; }
     done
     command -v 7z >/dev/null 2>&1 || command -v 7zz >/dev/null 2>&1 \
@@ -76,8 +78,6 @@ checar_requisitos() {
     fi
     [ -d "$SteamInstallDir" ] || die "Steam nativa nao encontrada em $SteamInstallDir"
 
-    pkg-config --exists Qt6Core Qt6Quick 2>/dev/null \
-        || die "Qt6 (Core/Quick/QuickControls2/DBus/Network) nao encontrado; instale o pacote de desenvolvimento"
 }
 
 rodar_slssteam() {
@@ -87,6 +87,7 @@ rodar_slssteam() {
 }
 
 obter_fonte_cr() {
+    command -v git >/dev/null 2>&1 || die "instale git para compilar do fonte"
     if [ -d "$SCRIPT_DIR/../ui-linux" ] && [ -d "$SCRIPT_DIR/../.git" ]; then
         FONTE_CR="$(cd "$SCRIPT_DIR/.." && pwd)"
         return 0
@@ -109,8 +110,23 @@ cliente_64() {
         && [ -e "$SteamInstallDir/.steam-enable-steamrt64-client" ]
 }
 
+el64() {
+    [ "$(od -An -tx1 -N5 "$1" | tr -d ' \n')" = "7f454c4602" ]
+}
+
 instalar_hook_64() {
-    info "cliente Steam 64-bit: compilando hook e CLI do fonte"
+    info "cliente Steam 64-bit: baixando hook e CLI da release"
+    if ( baixar_verificado "$CloudRedirectLib64" "$TMP/cloud_redirect64.so" \
+            && baixar_verificado "$CloudRedirectCLI64" "$TMP/cloud_redirect_cli64" ) >/dev/null 2>&1 \
+        && el64 "$TMP/cloud_redirect64.so"; then
+        install -m 755 "$TMP/cloud_redirect64.so" "$CloudRedirectDir/cloud_redirect.so"
+        install -m 755 "$TMP/cloud_redirect_cli64" "$CloudRedirectDir/cloud_redirect_cli"
+        ok "hook e CLI 64-bit baixados da release"
+        return 0
+    fi
+    warn "binario 64-bit indisponivel na release; compilando do fonte"
+    command -v cmake >/dev/null 2>&1 || die "instale cmake para compilar o hook 64-bit"
+    obter_fonte_cr
     cmake -S "$FONTE_CR" -B "$FONTE_CR/build64" -DCMAKE_BUILD_TYPE=Release >/dev/null \
         || die "falha ao configurar o build 64-bit"
     cmake --build "$FONTE_CR/build64" --target cloud_redirect cloud_redirect_cli \
@@ -118,13 +134,40 @@ instalar_hook_64() {
         || die "falha ao compilar o hook 64-bit"
     install -m 755 "$FONTE_CR/build64/cloud_redirect.so" "$CloudRedirectDir/cloud_redirect.so"
     install -m 755 "$FONTE_CR/build64/cloud_redirect_cli" "$CloudRedirectDir/cloud_redirect_cli"
-    [ "$(od -An -tx1 -N5 "$CloudRedirectDir/cloud_redirect.so" | tr -d ' \n')" = "7f454c4602" ] \
-        || die "cloud_redirect.so nao e 64-bit"
+    el64 "$CloudRedirectDir/cloud_redirect.so" || die "cloud_redirect.so nao e 64-bit"
+}
+
+instalar_ui() {
+    info "baixando a UI da release"
+    if ( baixar_verificado "$CloudRedirectUI" "$TMP/cloud_redirect_ui" ) >/dev/null 2>&1; then
+        install -m 755 "$TMP/cloud_redirect_ui" "$CloudRedirectAppDir/cloud-redirect-ui"
+        ok "UI baixada da release"
+        return 0
+    fi
+    warn "UI indisponivel na release; compilando do fonte"
+    command -v cmake >/dev/null 2>&1 || die "instale cmake para compilar a UI"
+    obter_fonte_cr
+    pkg-config --exists Qt6Core Qt6Quick 2>/dev/null \
+        || die "instale Qt6 em desenvolvimento (Core, Quick, QuickControls2, DBus, Network) para compilar a UI"
+    cmake -S "$FONTE_CR/ui-linux" -B "$FONTE_CR/ui-linux/build" -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1
+    cmake --build "$FONTE_CR/ui-linux/build" --target cloud-redirect-ui \
+        -j"$(nproc 2>/dev/null || echo 2)" >/dev/null
+    [ -x "$FONTE_CR/ui-linux/build/cloud-redirect-ui" ] || die "binario da UI nao encontrado"
+    install -m 755 "$FONTE_CR/ui-linux/build/cloud-redirect-ui" "$CloudRedirectAppDir/cloud-redirect-ui"
+}
+
+icone_path() {
+    local tam="$1" dst="$TMP/icons/cloudredirect-$1.png"
+    if [ -n "${FONTE_CR:-}" ] && [ -f "$FONTE_CR/ui-linux/src/icons/cloudredirect-$tam.png" ]; then
+        printf '%s\n' "$FONTE_CR/ui-linux/src/icons/cloudredirect-$tam.png"
+        return 0
+    fi
+    [ -f "$dst" ] || { mkdir -p "$TMP/icons"; baixar "$CR_RAW/ui-linux/src/icons/cloudredirect-$tam.png" "$dst"; }
+    printf '%s\n' "$dst"
 }
 
 instalar_cr() {
     titulo "2/2  CloudRedirect"
-    obter_fonte_cr
     mkdir -p "$CloudRedirectDir" "$CloudRedirectAppDir" "$ApplicationDirectory"
 
     if cliente_64; then
@@ -143,19 +186,12 @@ instalar_cr() {
     install -m 755 "$CloudRedirectDir/cloud_redirect.so" "$CloudRedirectAppDir/cloud_redirect.so"
     install -m 755 "$CloudRedirectDir/cloud_redirect_cli" "$CloudRedirectAppDir/cloud_redirect_cli"
 
-    info "compilando a UI Qt6 (pode demorar)"
-    cmake -S "$FONTE_CR/ui-linux" -B "$FONTE_CR/ui-linux/build" -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1
-    cmake --build "$FONTE_CR/ui-linux/build" --target cloud-redirect-ui \
-        -j"$(nproc 2>/dev/null || echo 2)" >/dev/null
-    [ -x "$FONTE_CR/ui-linux/build/cloud-redirect-ui" ] || die "binario da UI nao encontrado"
-    install -m 755 "$FONTE_CR/ui-linux/build/cloud-redirect-ui" "$CloudRedirectAppDir/cloud-redirect-ui"
+    instalar_ui
 
     local tam
     for tam in 16 24 32 48 64 128 256 512; do
         mkdir -p "$IconRoot/${tam}x${tam}/apps"
-        install -m 644 "$FONTE_CR/ui-linux/src/icons/cloudredirect-$tam.png" \
-            "$IconRoot/${tam}x${tam}/apps/cloudredirect.png" \
-            || die "icone de ${tam}px ausente em ui-linux/src/icons"
+        install -m 644 "$(icone_path "$tam")" "$IconRoot/${tam}x${tam}/apps/cloudredirect.png"
     done
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
         gtk-update-icon-cache -f -t "$IconRoot" >/dev/null 2>&1 || true

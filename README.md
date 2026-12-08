@@ -1,162 +1,171 @@
 # SLSSteamTools-BR
 
-Ferramentas para Steam no Linux, com a GUI em pt-BR. Três partes:
+CloudRedirect em português: mantém o [SLSsteam](https://github.com/AceSLS/SLSsteam)
+atualizado e leva os saves do Steam Cloud para provedores externos (Google Drive,
+OneDrive, S3, R2 ou uma pasta local). Interface Qt6 nativa, sem flatpak e sem
+depender do h3adcr-b.
 
-| | |
+## Componentes
+
+| Componente | Papel |
 |---|---|
-| **[ASSella](https://github.com/niwia/ASSella)** | Baixa depots e chaves e instala os plugins Lua no `config.yaml` do SLSsteam. |
-| **[SLSsteam](https://github.com/AceSLS/SLSsteam)** | Libera Steam Cloud, tempo de jogo e conquistas em jogos não possuídos. |
-| **[CloudRedirect](https://github.com/LucianoSkx/SLSSteamTools-BR)** | Leva os saves para nuvem externa (Drive, OneDrive, S3, R2, pasta). |
+| [SLSsteam](https://github.com/AceSLS/SLSsteam) | Libera Steam Cloud, tempo de jogo e conquistas em jogos não possuídos. |
+| **CloudRedirect** (este repo) | Hook `LD_PRELOAD` que redireciona o Cloud para o provedor escolhido, mais CLI e GUI. |
+| [ASSella](https://github.com/niwia/ASSella) | Opcional: baixa depots, chaves e os plugins Lua do SLSsteam. |
 
-## Instalar
+## Requisitos
 
-### 1. ASSella
+- Steam **nativa**, cliente 64-bit (o SLSsteam só publica `x86_64`).
+- `curl` e `7z` (`7zip`) — o resto vem compilado da release.
+- Só se precisar compilar do fonte: `git`, `cmake`, compilador C++ e Qt6 de
+  desenvolvimento (Core, Quick, QuickControls2, DBus, Network).
+- Flatpak não é suportada.
 
-Baixa depots, chaves e os plugins Lua que o SLSsteam usa. Instalador do
-próprio upstream (precisa de `libfuse2`; no Arch, `fuse2`):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash
-curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash -s -- --uninstall
-```
-
-Dados em `~/.local/share/ACCELA/`.
-
-### 2. Steam + SLSsteam + CloudRedirect (1 comando)
+## Instalação
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/install.sh | bash
 ```
 
-O script tem duas partes:
+O instalador faz duas coisas:
 
-1. Instala/atualiza o **SLSsteam** a partir da release oficial
-   ([AceSLS/SLSsteam](https://github.com/AceSLS/SLSsteam)): `SLSsteam.so`,
-   `tools/`, `config.yaml` padrão (só se ainda não existir) e o `netsock`.
-   Trava a atualização do cliente (`steam.cfg`) e injeta `LD_AUDIT` (SLSsteam)
-   + `LD_PRELOAD` (CloudRedirect) no `steam.sh`. Sem h3adcr-b e sem flatpak.
-2. Instala o **CloudRedirect deste repositório**: `cloud_redirect.so` (com
-   `CrashGuard` e `StopWorkers` limitados), a CLI e a UI Qt6 nativa no lugar do
-   app flatpak de OAuth do upstream, mais ícones e entrada de menu.
+1. **SLSsteam** — baixa a release oficial (`AceSLS/SLSsteam`), instala
+   `SLSsteam.so`, `tools/`, `config.yaml` padrão (só se ainda não existir) e o
+   netsock, desativa o wrapper antigo do `setup.sh`, trava a atualização do
+   cliente (`steam.cfg`) e injeta `LD_AUDIT` (SLSsteam) + `LD_PRELOAD`
+   (CloudRedirect) no topo do `steam.sh`.
+2. **CloudRedirect** — pega hook, CLI e UI já compilados na release `latest` e
+   confere o SHA256. Se um binário não estiver disponível, compila do fonte.
+   Instala ícones em todos os tamanhos, a entrada de menu e atualiza o cache
+   do KDE.
 
-Requisitos: Steam nativa já instalada no cliente 64-bit (o SLSsteam só publica
-x86_64), `curl`, `git`, `cmake`, um compilador C++, Qt6 em desenvolvimento
-(Core, Quick, QuickControls2, DBus, Network) e `7z`. No cliente 64-bit o hook e
-a CLI são compilados do fonte na hora; no cliente 32-bit o instalador baixa os
-binários da release. Flatpak não é suportada.
+No cliente 64-bit o hook instalado é o `cloud_redirect64.so` da release
+(validado como ELFCLASS64). No cliente 32-bit, o `cloud_redirect.so`.
 
-Para atualizar, rode o mesmo comando de novo.
+Reinicie a Steam no fim (o hook só vale para processos novos). Para atualizar,
+rode o mesmo comando.
 
-O hook só é carregado quando o SLSsteam está com `DisableCloud: no` no
-`~/.config/SLSsteam/config.yaml` (o instalador ajusta esse valor; o template do
-SLSsteam vem com `yes`). O instalador mantém `Plugins: yes` no
-`config.yaml`; os plugins Lua do SLSsteam dependem do ASSella.
+## Plugins Lua (opcional)
 
-Os plugins Lua (spacebunny, styx, lobster, lettuce) são baixados e instalados
-pelo ASSella, junto com `Plugins: yes` e as seções
-`AdditionalDepots:`/`DecryptionKeys:` no `config.yaml` do SLSsteam.
-
-Reinicie a Steam depois (os hooks só valem para processos novos).
-
-### Travar a atualização do cliente (opcional)
-
-O instalador já trava o cliente. Para conferir, travar ou destravar sem rodar
-a instalação inteira:
+Os plugins (`spacebunny`, `styx`, `lobster`, `lettuce`) vêm do ASSella, que
+também preenche `AdditionalDepots:`/`DecryptionKeys:`. No Arch, instale antes o
+`fuse2`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash -s -- status
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash -s -- unpin
+curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash
 ```
 
-`pin` grava `BootStrapperInhibitAll=enable` e `BootStrapperForceSelfUpdate=disable`
-em `~/.steam/steam/steam.cfg` (com backup) e compara a versão do cliente com a
-build compatível com o SLSsteam (`1794536281`). `unpin` remove só essas duas
-chaves. Para comparar com outra build, `CR_CLIENT_VERSION=... bash -s -- status`.
-
-Se a Steam ficar presa em "Iniciando a sessão" depois de um update do cliente,
-é o pin barrando o handoff: rode `unpin`, abra a Steam para ela concluir o
-update e rode `pin` de novo.
-
-### Plugins: ligar/desligar
-
-Os `.lua` são instalados pelo ASSella. Para desligar (ou religar) todos sem
-mexer nos arquivos:
+### Ligar/desligar
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/toggle-plugins.sh | bash -s -- off
 ```
 
+`on`/`off` gravam `Plugins: yes`/`no` em `~/.config/SLSsteam/config.yaml` sem
+mexer nos arquivos `.lua`.
+
+## Configuração
+
+`~/.config/SLSsteam/config.yaml`:
+
+| Chave | Valor | Por quê |
+|---|---|---|
+| `DisableCloud` | `no` | Sem isso o SLSsteam ignora o hook do CloudRedirect. |
+| `Plugins` | `yes` | Os plugins Lua do ASSella. |
+
+O instalador ajusta as duas (`DisableCloud` para `no`, `Plugins` para `yes`).
+
+## Scripts avulsos
+
+```sh
+# Conferir, travar ou destravar a versão do cliente
+curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash
+curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash -s -- status
+curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash -s -- unpin
+
+# Remover só o CloudRedirect
+curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/uninstall.sh | bash -s -- --yes
+```
+
+`pin` grava `BootStrapperInhibitAll=enable` e `BootStrapperForceSelfUpdate=disable`
+em `~/.steam/steam/steam.cfg` (com backup) e compara a versão instalada com a
+build compatível (`1794536281`). `unpin` remove só essas duas chaves.
+
 ## Diagnóstico
 
-Coleta logs da Steam, SLSsteam e CloudRedirect, remove dados pessoais e sobe
-o pacote pra um paste público (link impresso no terminal). Me manda o link
-junto com a issue:
+Coleta logs da Steam, SLSsteam e CloudRedirect, remove dados pessoais e sobe o
+pacote para um paste público (o link aparece no terminal):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/diagnose.sh | bash
 ```
 
-Para gerar o tarball local sem subir nada:
+Para gerar o tarball local, sem enviar nada:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/diagnose.sh -o diagnose.sh && DIAG_OUT=~/diag.tar.gz bash diagnose.sh
 ```
 
 O scrub remove home, usuário, SteamID, e-mail, IPv4, query strings de URL e
-cabeçalhos `Authorization`. Minidumps de `/tmp/dumps` são memória do processo e
-ficam de fora por padrão; para incluí-los:
+cabeçalhos `Authorization`. Minidumps de `/tmp/dumps` ficam de fora por padrão;
+use `DIAG_INCLUDE_DUMPS=1` para incluí-los.
 
-```sh
-DIAG_INCLUDE_DUMPS=1 DIAG_OUT=~/diag.tar.gz bash diagnose.sh
-```
+## Onde fica cada coisa
 
-## Remover
+| Caminho | O quê |
+|---|---|
+| `~/.local/share/SLSsteam/` | `SLSsteam.so`, `tools/` e `version` |
+| `~/.config/SLSsteam/config.yaml` | config do SLSsteam |
+| `~/.local/share/CloudRedirect/` | hook e CLI instalados (`.so`, `_cli`) |
+| `~/.local/share/CloudRedirect/app/` | UI Qt6, hook e CLI para reimplantar |
+| `~/.config/CloudRedirect/` | `config.json`, `storage/`, `backups/`, `tokens_*.json`, logs |
+| `~/.local/share/ACCELA/` | ASSella (AppImage, depots, manifests, plugins) |
+| `~/.steam/steam/steam.sh` | injeção `LD_AUDIT` + `LD_PRELOAD` |
+| `~/.steam/steam/steam.cfg` | trava do cliente |
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/uninstall.sh | bash -s -- --yes
-```
+O hook só é implantado com o SLSsteam instalado. Sem ele, a UI mostra
+"Não implantado" na aba **Instalação** e o botão **Instalar** não prossegue.
 
-Apaga hook, CLI, UI, ícones e entrada de menu do CloudRedirect. Steam, SLSsteam
-e o `steam.sh` não são tocados.
-Dados preservados: `~/.config/CloudRedirect/`, `~/.config/SLSsteam/config.yaml`,
-`~/.local/share/ACCELA/`.
+## Problemas comuns
 
-## O que fica onde
+- **Ícone genérico no menu**: rode `kbuildsycoca6 --noincremental` e reabra o
+  menu. O instalador já faz isso.
+- **Steam presa em "Iniciando a sessão"**: o pin está barrando o handoff. Rode
+  `pin-client.sh unpin`, abra a Steam para concluir o update e rode `pin`.
+- **403 do Google Drive**: é a cota do projeto OAuth compartilhado
+  (1000 unidades/min). Espere ~1 minuto; requests isolados voltam a passar.
+- **Hook inerte após update da Valve**: as assinaturas do cliente mudam e o
+  hook não encontra os alvos. Sem crash; atualize o repo/release.
 
-O instalador injeta as linhas de SLSsteam (LD_AUDIT) e de CloudRedirect (LD_PRELOAD) no `steam.sh`.
+## Compilar
 
-| Caminho | Programa | O quê |
-|---|---|---|
-| `~/.local/share/ACCELA/` | ASSella | AppImage, depots, banco de manifests e plugins Lua |
-| `~/.local/share/SLSsteam/` | SLSsteam | `SLSsteam.so`, `tools/` e `version` |
-| `~/.config/SLSsteam/config.yaml` | SLSsteam | config, com `DisableCloud: no` |
-| `~/.local/share/CloudRedirect/app/` | CloudRedirect | GUI, `cloud_redirect.so` e `cloud_redirect_cli` |
-| `~/.local/share/CloudRedirect/` | CloudRedirect | hook implantado (o `.so` e a CLI) |
-| `~/.config/CloudRedirect/` | CloudRedirect | `config.json`, `storage/`, `backups/`, `tokens_*.json`, `r2_credentials.json`, logs |
-| `~/.steam/steam/steam.cfg` | `pin-client.sh` | `BootStrapperInhibitAll` / `BootStrapperForceSelfUpdate` (trava do cliente) |
-
-O hook só é implantado com o SLSsteam instalado. Se você removeu o SLSsteam, o
-CloudRedirect exibe "Não implantado" na aba **Instalação** e o botão
-**Instalar** volta a funcionar.
-
-## Compilar o hook de 32 bits
-
-O CI compila o `cloud_redirect.so` e a CLI a cada push na `main`, em container
-glibc-2.35, e publica na release `latest`. É de lá que o instalador baixa no
-cliente 32-bit. Para recompilar localmente, é preciso podman ou docker:
+O CI compila hook e CLI 32/64-bit em container glibc 2.35 e a UI no
+`ubuntu-24.04`, e publica tudo na release `latest`. Para recompilar o hook
+localmente (podman ou docker):
 
 ```sh
 ./build.sh
 ```
 
-Só a interface (`ui-linux/`) é compilada direto no host, com Qt6.
+Se o binário 64-bit não estiver na release, o hook local sai de:
 
-## Credits
+```sh
+cmake -S . -B build64 -DCMAKE_BUILD_TYPE=Release
+cmake --build build64 --target cloud_redirect cloud_redirect_cli
+```
 
-- [niwia](https://github.com/niwia) — ASSella
+Só a UI é compilada no host, com Qt6:
+
+```sh
+cmake -S ui-linux -B ui-linux/build -DCMAKE_BUILD_TYPE=Release
+cmake --build ui-linux/build --target cloud-redirect-ui
+```
+
+## Créditos
+
 - [crghofficial](https://github.com/crghofficial/cloudredirect) — CloudRedirect original
 - [AceSLS](https://github.com/AceSLS/SLSsteam) — SLSsteam
+- [niwia](https://github.com/niwia) — ASSella
 - [Deadboy666](https://github.com/Deadboy666/h3adcr-b) — inspiração do injetor anterior (não é mais dependência)
 
 ## Licença

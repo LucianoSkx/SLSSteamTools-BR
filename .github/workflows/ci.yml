@@ -32,6 +32,8 @@ jobs:
 
   ui-tests:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - name: UI build (Qt6)
@@ -53,13 +55,25 @@ jobs:
             code=$?
           fi
           test "$code" -eq 124
+      - name: Upload UI binary
+        uses: actions/upload-artifact@v5
+        with:
+          name: cloud-redirect-ui
+          path: build_ui/cloud-redirect-ui
+          if-no-files-found: error
 
   linux32:
+    needs: ui-tests
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      - name: Download UI binary
+        uses: actions/download-artifact@v5
+        with:
+          name: cloud-redirect-ui
+          path: dist-release
       - name: Build glibc 2.35 builder
         run: docker build -f Dockerfile.builder -t cloudredirect-builder .
       - name: Build and test 32-bit hook
@@ -72,15 +86,38 @@ jobs:
             cmake --build build-ci -j\"\$(nproc)\"
             ctest --test-dir build-ci --output-on-failure
           "
-      - name: Checksums
-        run: (cd build-ci && sha256sum cloud_redirect.so cloud_redirect_cli) > SHA256SUMS
+      - name: Build and test 64-bit hook
+        run: |
+          docker run --rm -v "$PWD:/build" -w /build cloudredirect-builder bash -c "
+            set -e
+            cmake -S . -B build-ci64 -DCMAKE_BUILD_TYPE=Release \
+                  -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12 \
+                  -DCR_GIT_SHA=${GITHUB_SHA::7}
+            cmake --build build-ci64 -j\"\$(nproc)\"
+            ctest --test-dir build-ci64 --output-on-failure
+          "
+      - name: Stage release assets
+        run: |
+          mkdir -p dist-release
+          cp build-ci/cloud_redirect.so build-ci/cloud_redirect_cli dist-release/
+          cp build-ci64/cloud_redirect.so dist-release/cloud_redirect64.so
+          cp build-ci64/cloud_redirect_cli dist-release/cloud_redirect_cli64
+          mv dist-release/cloud-redirect-ui dist-release/cloud_redirect_ui
+          chmod 755 dist-release/cloud_redirect.so dist-release/cloud_redirect_cli \
+                    dist-release/cloud_redirect64.so dist-release/cloud_redirect_cli64 \
+                    dist-release/cloud_redirect_ui
+          (cd dist-release && sha256sum cloud_redirect.so cloud_redirect_cli \
+            cloud_redirect64.so cloud_redirect_cli64 cloud_redirect_ui) > SHA256SUMS
       - name: Upload hook artifacts
         uses: actions/upload-artifact@v5
         with:
-          name: cloud_redirect-linux32
+          name: cloud_redirect
           path: |
-            build-ci/cloud_redirect.so
-            build-ci/cloud_redirect_cli
+            dist-release/cloud_redirect.so
+            dist-release/cloud_redirect_cli
+            dist-release/cloud_redirect64.so
+            dist-release/cloud_redirect_cli64
+            dist-release/cloud_redirect_ui
             SHA256SUMS
           if-no-files-found: error
       - name: Publish versioned release
@@ -89,10 +126,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
-          notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit)."
+          notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit e 64-bit)."
           gh release view "v${ver}" >/dev/null 2>&1 || \
             gh release create "v${ver}" --title "CloudRedirect ${ver}" --notes "$notes" \
-              build-ci/cloud_redirect.so build-ci/cloud_redirect_cli SHA256SUMS
+              dist-release/cloud_redirect.so dist-release/cloud_redirect_cli dist-release/cloud_redirect64.so dist-release/cloud_redirect_cli64 dist-release/cloud_redirect_ui SHA256SUMS
           gh release upload "v${ver}" SHA256SUMS --clobber
       - name: Publish rolling release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -100,8 +137,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
-          notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit)."
+          notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit e 64-bit)."
           gh release view latest >/dev/null 2>&1 || \
             gh release create latest --title "CloudRedirect ${ver}" --notes "$notes"
           gh release edit latest --title "CloudRedirect ${ver}" --notes "$notes"
-          gh release upload latest build-ci/cloud_redirect.so build-ci/cloud_redirect_cli SHA256SUMS --clobber
+          gh release upload latest dist-release/cloud_redirect.so dist-release/cloud_redirect_cli dist-release/cloud_redirect64.so dist-release/cloud_redirect_cli64 dist-release/cloud_redirect_ui SHA256SUMS --clobber
