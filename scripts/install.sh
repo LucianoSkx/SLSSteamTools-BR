@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  Instalador do CloudRedirect pt-BR (hook 32-bit + CLI + UI Qt6).
+#  Instalador do CloudRedirect pt-BR (hook + CLI + UI Qt6).
 #
 #  Steam e SLSsteam NAO sao instalados aqui: quem cuida disso e o instalador
 #  do h3adcr-b, chamado por este script. Aqui entram apenas o cloud_redirect.so
@@ -102,19 +102,41 @@ obter_fonte_cr() {
     fi
 }
 
+cliente_64() {
+    [ -x "$SteamInstallDir/steamrt64/steam" ] \
+        && [ -e "$SteamInstallDir/.steam-enable-steamrt64-client" ]
+}
+
+instalar_hook_64() {
+    info "cliente Steam 64-bit: compilando hook e CLI do fonte"
+    cmake -S "$FONTE_CR" -B "$FONTE_CR/build64" -DCMAKE_BUILD_TYPE=Release >/dev/null \
+        || die "falha ao configurar o build 64-bit"
+    cmake --build "$FONTE_CR/build64" --target cloud_redirect cloud_redirect_cli \
+        -j"$(nproc 2>/dev/null || echo 2)" >/dev/null \
+        || die "falha ao compilar o hook 64-bit"
+    install -m 755 "$FONTE_CR/build64/cloud_redirect.so" "$CloudRedirectDir/cloud_redirect.so"
+    install -m 755 "$FONTE_CR/build64/cloud_redirect_cli" "$CloudRedirectDir/cloud_redirect_cli"
+    [ "$(od -An -tx1 -N5 "$CloudRedirectDir/cloud_redirect.so" | tr -d ' \n')" = "7f454c4602" ] \
+        || die "cloud_redirect.so nao e 64-bit"
+}
+
 instalar_cr() {
     titulo "2/3  CloudRedirect"
     obter_fonte_cr
     mkdir -p "$CloudRedirectDir" "$CloudRedirectAppDir" "$ApplicationDirectory"
 
-    info "baixando hook e CLI ($CR_BRANCH)"
-    baixar_verificado "$CloudRedirectLib" "$CloudRedirectDir/cloud_redirect.so"
-    baixar_verificado "$CloudRedirectCLI" "$CloudRedirectDir/cloud_redirect_cli"
-    chmod 755 "$CloudRedirectDir/cloud_redirect.so"
-    chmod 755 "$CloudRedirectDir/cloud_redirect_cli"
-    if command -v file >/dev/null 2>&1; then
-        file -b "$CloudRedirectDir/cloud_redirect.so" | grep -q 'ELF 32-bit' \
-            || die "cloud_redirect.so nao e 32-bit; o runtime da Steam nao vai carregar"
+    if cliente_64; then
+        instalar_hook_64
+    else
+        info "baixando hook e CLI ($CR_BRANCH)"
+        baixar_verificado "$CloudRedirectLib" "$CloudRedirectDir/cloud_redirect.so"
+        baixar_verificado "$CloudRedirectCLI" "$CloudRedirectDir/cloud_redirect_cli"
+        chmod 755 "$CloudRedirectDir/cloud_redirect.so"
+        chmod 755 "$CloudRedirectDir/cloud_redirect_cli"
+        if command -v file >/dev/null 2>&1; then
+            file -b "$CloudRedirectDir/cloud_redirect.so" | grep -q 'ELF 32-bit' \
+                || die "cloud_redirect.so nao e 32-bit; o runtime da Steam nao vai carregar"
+        fi
     fi
     install -m 755 "$CloudRedirectDir/cloud_redirect.so" "$CloudRedirectAppDir/cloud_redirect.so"
     install -m 755 "$CloudRedirectDir/cloud_redirect_cli" "$CloudRedirectAppDir/cloud_redirect_cli"
@@ -160,23 +182,51 @@ instalar_updater() {
     bash "$TMP/install-updater.sh" || die "falha ao instalar o Headcrab Updater"
 }
 
-conferir_launcher() {
-    local launcher="$SteamInstallDir/steam.sh"
-    if [ -f "$launcher" ] && grep -q 'CloudRedirect/cloud_redirect.so' "$launcher"; then
+garantir_launcher() {
+    local launcher="$SteamInstallDir/steam.sh" tmp cr exp_ln
+    [ -f "$launcher" ] || { warn "steam.sh nao encontrado; hook nao religado"; return 0; }
+    if grep -q 'cloud_redirect\.so' "$launcher"; then
         ok "o launcher da Steam carrega o CloudRedirect"
         return 0
     fi
-    warn "o launcher em $launcher nao carrega o CloudRedirect."
-    warn "rode scripts/headcrab-run.sh para religar o hook no steam.sh"
+    [ -f "$CloudRedirectDir/cloud_redirect.so" ] \
+        || { warn "$CloudRedirectDir/cloud_redirect.so ausente; hook nao religado"; return 0; }
+    if ! grep -qE '^[[:space:]]*INJECT_SLS=' "$launcher" || ! grep -q 'export \$INJECT_SLS' "$launcher"; then
+        warn "steam.sh mudou: ancora do INJECT_SLS nao encontrada; hook nao religado"
+        return 0
+    fi
+    cr="INJECT_CR=\"LD_PRELOAD=$CloudRedirectDir/cloud_redirect.so\""
+    exp_ln='export $INJECT_CR &> /dev/null'
+    tmp="$(mktemp "${launcher}.tmp.XXXXXX")" || die "impossivel escrever em $launcher"
+    awk -v cr="$cr" -v exp_ln="$exp_ln" '
+        /^[[:space:]]*INJECT_SLS=/ { print; print "    " cr; next }
+        /export \$INJECT_SLS/ { print; print "        " exp_ln; next }
+        { print }
+    ' "$launcher" > "$tmp"
+    bash -n "$tmp" || { rm -f "$tmp"; die "steam.sh ficou invalido; patch nao aplicado"; }
+    chmod --reference="$launcher" "$tmp" || { rm -f "$tmp"; die "falha ao preservar as permissoes de $launcher"; }
+    mv -f "$tmp" "$launcher" || die "falha ao gravar $launcher"
+    ok "hook do CloudRedirect religado no steam.sh"
+}
+
+ajustar_sls_config() {
+    local cfg="$HOME/.config/SLSsteam/config.yaml"
+    [ -f "$cfg" ] || { warn "config do SLSsteam ausente; ajuste DisableCloud: no manualmente"; return 0; }
+    if grep -qE '^[[:space:]]*DisableCloud:[[:space:]]*yes' "$cfg"; then
+        sed -i -E '/^[[:space:]]*DisableCloud:/ s/yes/no/' "$cfg" \
+            || die "falha ao ajustar DisableCloud em $cfg"
+        ok "DisableCloud: no (CloudRedirect ativo)"
+    fi
 }
 
 main() {
     printf "${c_bold}CloudRedirect pt-BR${c_reset}\n"
     checar_requisitos
     rodar_headcrab
+    ajustar_sls_config
     instalar_cr
     instalar_updater
-    conferir_launcher
+    garantir_launcher
 
     printf "\n"
     ok "pronto. Reinicie a Steam; a UI abre pelo menu ou por $CloudRedirectAppDir/cloud-redirect-ui"
