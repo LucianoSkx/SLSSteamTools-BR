@@ -211,7 +211,12 @@ garantir_launcher() {
 
 ajustar_sls_config() {
     local cfg="$HOME/.config/SLSsteam/config.yaml"
-    [ -f "$cfg" ] || { warn "config do SLSsteam ausente; ajuste DisableCloud: no manualmente"; return 0; }
+    [ -f "$cfg" ] || { warn "config do SLSsteam ausente; ajuste Plugins: no e DisableCloud: no manualmente"; return 0; }
+    if grep -qE '^[[:space:]]*Plugins:[[:space:]]*yes' "$cfg"; then
+        sed -i -E '/^[[:space:]]*Plugins:/ s/yes/no/' "$cfg" \
+            || die "falha ao ajustar Plugins em $cfg"
+        ok "Plugins: no (sem ASSella, Lua nao carrega)"
+    fi
     if grep -qE '^[[:space:]]*DisableCloud:[[:space:]]*yes' "$cfg"; then
         sed -i -E '/^[[:space:]]*DisableCloud:/ s/yes/no/' "$cfg" \
             || die "falha ao ajustar DisableCloud em $cfg"
