@@ -80,7 +80,7 @@ Deployer::Deployer(QObject *parent)
 }
 
 bool Deployer::slssteamInstalled() const { return m_slssteamInstalled; }
-bool Deployer::slssteamInstalled() const { return m_slssteamInstalled; }
+bool Deployer::launcherInjected() const { return m_launcherInjected; }
 bool Deployer::alreadyDeployed() const { return m_alreadyDeployed; }
 bool Deployer::updateAvailable() const { return m_updateAvailable; }
 bool Deployer::slsCloudBlocked() const { return m_slsCloudBlocked; }
@@ -157,7 +157,7 @@ void Deployer::checkPrerequisites()
 
     m_alreadyDeployed = QFile::exists(m_soDeployPath);
 
-    m_slssteamInstalled = false;
+    m_launcherInjected = false;
     QString steamSh;
     QString shPath1 = home + "/.local/share/Steam/steam.sh";
     QString shPath2 = home + "/.steam/steam/steam.sh";
@@ -175,7 +175,7 @@ void Deployer::checkPrerequisites()
             QString content = f.readAll();
             f.close();
             if (content.contains("LD_AUDIT") && content.contains("SLSsteam.so"))
-                m_slssteamInstalled = true;
+                m_launcherInjected = true;
         }
     }
 
@@ -208,8 +208,8 @@ void Deployer::checkPrerequisites()
 
     if (!m_slssteamInstalled) {
         m_statusMessage = "O SLSsteam não está instalado. Instale o SLSsteam primeiro.";
-    } else if (!m_slssteamInstalled) {
-        m_statusMessage = "O SLSsteam não está instalado. Rode scripts/slssteam-run.sh.";
+    } else if (!m_launcherInjected) {
+        m_statusMessage = "O SLSsteam não está injetado no steam.sh. Rode scripts/slssteam-run.sh.";
     } else if (m_bundledIsOlder) {
         m_statusMessage = "O CloudRedirect está instalado e ativo (a cópia incluída neste aplicativo é mais antiga).";
     } else if (m_updateAvailable) {
@@ -235,7 +235,7 @@ bool Deployer::deploy()
         return false;
     }
 
-    if (!m_slssteamInstalled) {
+    if (!m_launcherInjected) {
         m_statusMessage = "Falha ao instalar. O SLSsteam não está injetado no steam.sh.";
         emit statusMessageChanged();
         emit deployCompleted(false);

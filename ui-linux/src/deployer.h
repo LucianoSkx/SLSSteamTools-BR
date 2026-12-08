@@ -8,7 +8,7 @@ class Deployer : public QObject
     Q_OBJECT
 
     Q_PROPERTY(bool slssteamInstalled READ slssteamInstalled NOTIFY checkCompleted)
-    Q_PROPERTY(bool slssteamInstalled READ slssteamInstalled NOTIFY checkCompleted)
+    Q_PROPERTY(bool launcherInjected READ launcherInjected NOTIFY checkCompleted)
     Q_PROPERTY(bool alreadyDeployed READ alreadyDeployed NOTIFY checkCompleted)
     Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY checkCompleted)
     Q_PROPERTY(bool slsCloudBlocked READ slsCloudBlocked NOTIFY checkCompleted)
@@ -20,7 +20,7 @@ public:
     explicit Deployer(QObject *parent = nullptr);
 
     bool slssteamInstalled() const;
-    bool slssteamInstalled() const;
+    bool launcherInjected() const;
     bool alreadyDeployed() const;
     bool updateAvailable() const;
     bool slsCloudBlocked() const;
@@ -41,7 +41,7 @@ signals:
 
 private:
     bool m_slssteamInstalled = false;
-    bool m_slssteamInstalled = false;
+    bool m_launcherInjected = false;
     bool m_alreadyDeployed = false;
     bool m_updateAvailable = false;
     bool m_bundledIsOlder = false;
