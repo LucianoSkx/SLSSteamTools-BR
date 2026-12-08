@@ -77,19 +77,31 @@ O instalador ajusta as duas (`DisableCloud` para `no`, `Plugins` para `yes`).
 
 ## Scripts avulsos
 
-```sh
-# Conferir, travar ou destravar a versão do cliente
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash -s -- status
-curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh | bash -s -- unpin
+### Trava do cliente (pin)
 
-# Remover só o CloudRedirect
+Sem argumento o script **trava** o cliente: grava
+`BootStrapperInhibitAll=enable` e `BootStrapperForceSelfUpdate=disable` em
+`~/.steam/steam/steam.cfg` (backup do arquivo anterior, se houver) e compara a
+versão instalada com a build compatível (`1794536281`).
+
+| Ação | Comando |
+|---|---|
+| Só conferir (não escreve nada) | `curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh \| bash -s -- status` |
+| Travar | `curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh \| bash` |
+| Destravar | `curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/pin-client.sh \| bash -s -- unpin` |
+
+`unpin` remove só essas duas chaves (apaga o `steam.cfg` se ficar vazio).
+Para comparar com outra build: `CR_CLIENT_VERSION=<versão>` antes do `bash`.
+
+### Remover o CloudRedirect
+
+```sh
 curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/uninstall.sh | bash -s -- --yes
 ```
 
-`pin` grava `BootStrapperInhibitAll=enable` e `BootStrapperForceSelfUpdate=disable`
-em `~/.steam/steam/steam.cfg` (com backup) e compara a versão instalada com a
-build compatível (`1794536281`). `unpin` remove só essas duas chaves.
+Apaga hook, CLI, UI, ícones e entrada de menu. Steam e SLSsteam ficam intocados.
+Preserva `~/.config/CloudRedirect/` (config, tokens e saves),
+`~/.config/SLSsteam/config.yaml` e `~/.local/share/ACCELA/`.
 
 ## Diagnóstico
 
