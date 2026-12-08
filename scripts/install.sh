@@ -53,15 +53,16 @@ baixar() {
 
 # Baixa conferindo o SHA256 publicado junto do artefato.
 baixar_verificado() {
-    local url="$1" alvo="$2" nome="${3:-}" expected actual
+    local url="$1" alvo="$2" nome="${3:-}" expected actual tmp
     [ -n "$nome" ] || nome="$(basename "$alvo")"
-    baixar "$url" "$TMP/$nome"
+    tmp="$(mktemp "$TMP/verify.XXXXXX")" || die "impossivel criar arquivo temporario"
+    baixar "$url" "$tmp"
     baixar "$CloudRedirectSums" "$TMP/SHA256SUMS"
     expected="$(awk -v f="$nome" '$2 == f { print $1 }' "$TMP/SHA256SUMS")"
-    actual="$(sha256sum "$TMP/$nome" | awk '{ print $1 }')"
+    actual="$(sha256sum "$tmp" | awk '{ print $1 }')"
     [ -n "$expected" ] && [ "$expected" = "$actual" ] \
         || die "checksum de $nome nao confere (esperado ${expected:-ausente})"
-    mv -f "$TMP/$nome" "$alvo"
+    mv -f "$tmp" "$alvo"
 }
 
 checar_requisitos() {
