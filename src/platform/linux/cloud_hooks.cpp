@@ -145,6 +145,26 @@ using ParseFromArray_t   = int(*)(void* msg, const void* data, int len);
 static SerializeToArray_t g_serializeToArray = nullptr;
 static ParseFromArray_t   g_parseFromArray   = nullptr;
 
+#if defined(__x86_64__)
+// On x86-64 the 2-arg wrapper the 32-bit path finds is inlined, so resolve the
+// helpers it called directly:
+//   SerializePartialToArray(msg, data, size) -> end pointer
+//   ParseFromArray helper(data, size, msg, flag) -> int
+// The parse wrappers call msg->Clear() (vtable slot 5) before the helper.
+using SerializeToArray64_t = void*(*)(void* msg, void* buffer, int size);
+using ParseFromArray64_t   = int(*)(const void* data, int len, void* msg, int flag);
+static SerializeToArray64_t g_serializeToArray64 = nullptr;
+static ParseFromArray64_t   g_parseFromArray64   = nullptr;
+#endif
+
+static inline bool ProtobufHelpersReady() {
+#if defined(__x86_64__)
+    return g_serializeToArray64 != nullptr && g_parseFromArray64 != nullptr;
+#else
+    return g_serializeToArray != nullptr && g_parseFromArray != nullptr;
+#endif
+}
+
 // Signature patterns for runtime resolution
 //
 // SerializeToArray (33 bytes total):
@@ -178,6 +198,22 @@ static const uint8_t kParseArgLoads[] = {
     0x8B, 0x45, 0x08, 0x8B, 0x55, 0x10, 0x8B, 0x75, 0x0C, 0x85, 0xD2, 0x79
 };
 
+#if defined(__x86_64__)
+// x86-64 (Steam client 2026-11). SerializePartialToArray:
+//   push r13/r12/rbp; movslq edx,rbp; add rsi,rbp (end=data+size); sub rsp,0x70; canary
+static const uint8_t kSerializeHelperSig64[] = {
+    0x41, 0x55, 0x41, 0x54, 0x55, 0x48, 0x63, 0xEA, 0x48, 0x01, 0xF5, 0x48, 0x83, 0xEC, 0x70,
+    0x64, 0x48, 0x8B, 0x04, 0x25, 0x28, 0x00, 0x00, 0x00, 0x48, 0x89, 0x44, 0x24, 0x68
+};
+
+// Parse helper (data, size, msg, flag): register spills + canary preamble.
+static const uint8_t kParseHelperSig64[] = {
+    0x41, 0x57, 0x49, 0x89, 0xFF, 0x41, 0x56, 0x49, 0x89, 0xF6, 0x31, 0xF6, 0x41, 0x55, 0x41, 0x54,
+    0x41, 0x89, 0xCC, 0x55, 0x48, 0x89, 0xD5, 0x53, 0x48, 0x81, 0xEC, 0x88, 0x00, 0x00, 0x00,
+    0x64, 0x48, 0x8B, 0x04, 0x25, 0x28, 0x00
+};
+#endif
+
 static void* ScanForPattern(void* base, size_t size, const uint8_t* pattern, size_t patLen) {
     const uint8_t* p = (const uint8_t*)base;
     const uint8_t* end = p + size - patLen;
@@ -188,6 +224,25 @@ static void* ScanForPattern(void* base, size_t size, const uint8_t* pattern, siz
 }
 
 bool CloudHooks::ResolveProtobufHelpers(void* steamclientBase, size_t steamclientSize) {
+#if defined(__x86_64__)
+    void* serialize = ScanForPattern(steamclientBase, steamclientSize, kSerializeHelperSig64, sizeof(kSerializeHelperSig64));
+    if (serialize) {
+        g_serializeToArray64 = (SerializeToArray64_t)serialize;
+        LOG("[Hook] Found SerializePartialToArray at %p", serialize);
+    } else {
+        LOG("[Hook] ERROR: SerializePartialToArray not found by signature");
+    }
+
+    void* parse = ScanForPattern(steamclientBase, steamclientSize, kParseHelperSig64, sizeof(kParseHelperSig64));
+    if (parse) {
+        g_parseFromArray64 = (ParseFromArray64_t)parse;
+        LOG("[Hook] Found ParseFromArray helper at %p", parse);
+    } else {
+        LOG("[Hook] ERROR: ParseFromArray helper not found by signature");
+    }
+
+    return ProtobufHelpersReady();
+#else
     // Find SerializeToArray by its unique 16-byte signature
     void* serialize = ScanForPattern(steamclientBase, steamclientSize, kSerializeSig, sizeof(kSerializeSig));
     if (serialize) {
@@ -222,13 +277,14 @@ bool CloudHooks::ResolveProtobufHelpers(void* steamclientBase, size_t steamclien
     }
 
     return g_serializeToArray != nullptr && g_parseFromArray != nullptr;
+#endif
 }
 
 static std::vector<uint8_t> SerializeMessage(void* msg) {
-    if (!msg || !g_serializeToArray) return {};
+    if (!msg || !ProtobufHelpersReady()) return {};
 
-    // vtable[9] = ByteSizeLong (offset +36 on 32-bit)
-    uint32_t* vtable = *(uint32_t**)msg;
+    // vtable[9] = ByteSizeLong
+    uintptr_t* vtable = *(uintptr_t**)msg;
     if (!vtable || !vtable[9]) return {};
     using ByteSizeFn = int (*)(void*);
     CrashGuard guard;
@@ -243,11 +299,30 @@ static std::vector<uint8_t> SerializeMessage(void* msg) {
     if (size <= 0 || size > 64 * 1024 * 1024) return {};
 
     std::vector<uint8_t> buf(size);
+#if defined(__x86_64__)
+    g_serializeToArray64(msg, buf.data(), size);
+#else
     g_serializeToArray(msg, buf.data());
+#endif
     return buf;
 }
 
 static bool ParseIntoMessage(void* msg, const uint8_t* data, size_t len) {
+#if defined(__x86_64__)
+    if (!msg || !g_parseFromArray64 || !data || len == 0) return false;
+    if (len > (size_t)INT_MAX) return false;
+    uintptr_t* vtable = *(uintptr_t**)msg;
+    if (!vtable || !vtable[5]) return false;
+    CrashGuard guard;
+    int sig = sigsetjmp(guard.Buf(), 1);
+    guard.Arm();
+    if (sig != 0) {
+        LOG("[Hook] ParseFromArray helper crashed with signal %d while parsing %zu bytes", sig, len);
+        return false;
+    }
+    reinterpret_cast<void(*)(void*)>(vtable[5])(msg);
+    return g_parseFromArray64(data, (int)len, msg, 1) != 0;
+#else
     if (!msg || !g_parseFromArray || !data || len == 0) return false;
     if (len > (size_t)INT_MAX) return false;
     CrashGuard guard;
@@ -258,6 +333,7 @@ static bool ParseIntoMessage(void* msg, const uint8_t* data, size_t len) {
         return false;
     }
     return g_parseFromArray(msg, data, (int)len) != 0;
+#endif
 }
 
 // Serialize a protobuf body object into a thread-local buffer for the
@@ -629,7 +705,7 @@ extern "C" int hook_BYieldingSend(void* pThis, const char* methodName, void* req
     // Native stats / playtime service methods (Player.*) ride this same path.
     // Skipped entirely when stats sync is disabled -- no init, no interception.
     if (g_statsSyncEnabled.load(std::memory_order_relaxed) &&
-        methodName && g_serializeToArray && g_parseFromArray) {
+        methodName && ProtobufHelpersReady()) {
         if (strcmp(methodName, StatsHandlers::RPC_GET_USER_STATS) == 0) {
             EnsureInitialized();
             if (StatsHooks::TryHandleGetUserStats(methodName, request, response, flags))
@@ -645,7 +721,7 @@ extern "C" int hook_BYieldingSend(void* pThis, const char* methodName, void* req
         }
     }
 
-    if (!IsCloudRpc(methodName) || !g_serializeToArray || !g_parseFromArray)
+    if (!IsCloudRpc(methodName) || !ProtobufHelpersReady())
         return origFn(pThis, methodName, request, response, flags);
 
     EnsureInitialized();
@@ -752,7 +828,7 @@ extern "C" int hook_BYieldingSend(void* pThis, const char* methodName, void* req
 // Suppress cloud notifications for namespace apps.
 
 static uint32_t CheckNotificationNamespaceApp(const char* methodName, void* body) {
-    if (!body || !g_serializeToArray) return 0;
+    if (!body || !ProtobufHelpersReady()) return 0;
 
     auto bodyBytes = SerializeMessage(body);
     if (bodyBytes.empty()) {
@@ -906,7 +982,7 @@ extern "C" int hook_SyncSend2(void* pThis, const char* methodName, void* buf, un
     LOG("[Hook] INTERCEPT SyncSend2 %s app=%u -> %zu bytes, eresult=%d",
         methodName, appId, result.body.Size(), result.eresult);
 
-    if (response && result.body.Size() > 0 && g_parseFromArray) {
+    if (response && result.body.Size() > 0 && ProtobufHelpersReady()) {
         CR_SetCrashContext("SyncSend2:parse-response", methodName, appId);
         if (!ParseIntoMessage(response, result.body.Data().data(), result.body.Size())) {
             LOG("[Hook] SyncSend2 %s: ParseFromArray failed", methodName);

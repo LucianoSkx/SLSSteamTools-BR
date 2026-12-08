@@ -520,6 +520,17 @@ static bool IsLikelyAppCloudEnabledSlot(void** vtable, size_t slotIndex, uintptr
 
     const uint8_t* p = reinterpret_cast<const uint8_t*>(fn);
 
+#if defined(__x86_64__)
+    // x86-64: appId is the second arg; null check sits in front of the prologue,
+    // followed by the map lookup (unique across .text in the 2026-11 build).
+    if (p[0] == 0x85 && p[1] == 0xF6 &&
+        p[2] == 0x41 && p[3] == 0x54 &&
+        p[4] == 0x55 && p[5] == 0x48 && p[6] == 0x89 && p[7] == 0xFD &&
+        p[8] == 0x53 && p[9] == 0x89 && p[10] == 0xF3 &&
+        p[11] == 0x0F && p[12] == 0x84)
+        return true;
+#endif
+
     // Pattern A (older builds): args passed via esp offsets
     //   +0:  55 57 56 53 E8 ?? ?? ?? ??  (push ebp/edi/esi/ebx + call PIC thunk)
     //   +9:  81 C3 ?? ?? ?? ??          (add ebx, imm32)
