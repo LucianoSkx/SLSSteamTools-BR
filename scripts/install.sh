@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  Instalador do CloudRedirect pt-BR (hook + CLI + UI Qt6).
+#  Instalador do CloudRedirect pt-BR.
 #
-#  Steam e SLSsteam NAO sao instalados aqui: quem cuida disso e o
-#  slssteam-run.sh, chamado por este script. Aqui entram apenas o hook, a CLI
-#  e a UI Qt6 deste repositorio, os icones e a entrada de menu.
+#  Baixa o SLSsteam e o CloudRedirect, trava a Steam na versao compativel e
+#  deixa tudo pronto: hook, CLI, UI, icones e entrada de menu.
 #
 #  Uso:  curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/install.sh | bash
 # ============================================================================
 set -euo pipefail
 
 # ── Caminhos ───────────────────────────────────────────────────────────────
-SCRIPT_DIR="$(cd "$(dirname "$(realpath "$0")")" && pwd)"
 ApplicationDirectory=$HOME/.local/share/applications
 IconRoot=$HOME/.local/share/icons/hicolor
 CloudRedirectDir=$HOME/.local/share/CloudRedirect
@@ -21,7 +19,6 @@ FlatpakSteamInstallDir=$HOME/.var/app/com.valvesoftware.Steam/.steam/steam
 
 # ── URLs ───────────────────────────────────────────────────────────────────
 CR_BRANCH="${CR_BRANCH:-main}"
-REPO_CR="https://github.com/LucianoSkx/SLSSteamTools-BR.git"
 CR_REL="https://github.com/LucianoSkx/SLSSteamTools-BR/releases/download/latest"
 CR_RAW="https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/$CR_BRANCH"
 CloudRedirectLib="$CR_REL/cloud_redirect.so"
@@ -53,15 +50,16 @@ baixar() {
 
 # Baixa conferindo o SHA256 publicado junto do artefato.
 baixar_verificado() {
-    local url="$1" alvo="$2" nome="${3:-}" expected actual tmp
-    [ -n "$nome" ] || nome="$(basename "$alvo")"
+    local url="$1" alvo="$2" nome expected actual tmp
+    nome="$(basename "$alvo")"
     tmp="$(mktemp "$TMP/verify.XXXXXX")" || die "impossivel criar arquivo temporario"
     baixar "$url" "$tmp"
     baixar "$CloudRedirectSums" "$TMP/SHA256SUMS"
     expected="$(awk -v f="$nome" '$2 == f { print $1 }' "$TMP/SHA256SUMS")"
     actual="$(sha256sum "$tmp" | awk '{ print $1 }')"
-    [ -n "$expected" ] && [ "$expected" = "$actual" ] \
-        || die "checksum de $nome nao confere (esperado ${expected:-ausente})"
+    if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+        die "checksum de $nome nao confere (esperado ${expected:-ausente})"
+    fi
     mv -f "$tmp" "$alvo"
 }
 
@@ -78,32 +76,12 @@ checar_requisitos() {
         die "Steam flatpak detectada; este instalador so suporta Steam nativa"
     fi
     [ -d "$SteamInstallDir" ] || die "Steam nativa nao encontrada em $SteamInstallDir"
-
 }
 
 rodar_slssteam() {
     titulo "1/2  SLSsteam"
     baixar "$CR_RAW/scripts/slssteam-run.sh" "$TMP/slssteam-run.sh"
     bash "$TMP/slssteam-run.sh"
-}
-
-obter_fonte_cr() {
-    command -v git >/dev/null 2>&1 || die "instale git para compilar do fonte"
-    if [ -d "$SCRIPT_DIR/../ui-linux" ] && [ -d "$SCRIPT_DIR/../.git" ]; then
-        FONTE_CR="$(cd "$SCRIPT_DIR/.." && pwd)"
-        return 0
-    fi
-
-    FONTE_CR="$CloudRedirectDir/src"
-    if [ -d "$FONTE_CR/.git" ]; then
-        info "atualizando o checkout em $FONTE_CR"
-        git -C "$FONTE_CR" fetch --depth 1 origin "$CR_BRANCH" || die "falha ao buscar $CR_BRANCH"
-        git -C "$FONTE_CR" reset --hard "origin/$CR_BRANCH" || die "falha ao atualizar"
-    else
-        info "clonando $REPO_CR ($CR_BRANCH) em $FONTE_CR"
-        mkdir -p "$CloudRedirectDir"
-        git clone --depth 1 --branch "$CR_BRANCH" "$REPO_CR" "$FONTE_CR" || die "falha ao clonar $REPO_CR"
-    fi
 }
 
 cliente_64() {
@@ -116,55 +94,18 @@ el64() {
 }
 
 instalar_hook_64() {
-    info "cliente Steam 64-bit: baixando hook e CLI da release"
-    if ( baixar_verificado "$CloudRedirectLib64" "$TMP/cloud_redirect64.so" \
-            && baixar_verificado "$CloudRedirectCLI64" "$TMP/cloud_redirect_cli64" ) >/dev/null 2>&1 \
-        && el64 "$TMP/cloud_redirect64.so"; then
-        install -m 755 "$TMP/cloud_redirect64.so" "$CloudRedirectDir/cloud_redirect.so"
-        install -m 755 "$TMP/cloud_redirect_cli64" "$CloudRedirectDir/cloud_redirect_cli"
-        ok "hook e CLI 64-bit baixados da release"
-        return 0
-    fi
-    warn "binario 64-bit indisponivel na release; compilando do fonte"
-    command -v cmake >/dev/null 2>&1 || die "instale cmake para compilar o hook 64-bit"
-    obter_fonte_cr
-    cmake -S "$FONTE_CR" -B "$FONTE_CR/build64" -DCMAKE_BUILD_TYPE=Release >/dev/null \
-        || die "falha ao configurar o build 64-bit"
-    cmake --build "$FONTE_CR/build64" --target cloud_redirect cloud_redirect_cli \
-        -j"$(nproc 2>/dev/null || echo 2)" >/dev/null \
-        || die "falha ao compilar o hook 64-bit"
-    install -m 755 "$FONTE_CR/build64/cloud_redirect.so" "$CloudRedirectDir/cloud_redirect.so"
-    install -m 755 "$FONTE_CR/build64/cloud_redirect_cli" "$CloudRedirectDir/cloud_redirect_cli"
-    el64 "$CloudRedirectDir/cloud_redirect.so" || die "cloud_redirect.so nao e 64-bit"
+    info "cliente Steam 64-bit: baixando hook e CLI"
+    baixar_verificado "$CloudRedirectLib64" "$TMP/cloud_redirect64.so"
+    baixar_verificado "$CloudRedirectCLI64" "$TMP/cloud_redirect_cli64"
+    el64 "$TMP/cloud_redirect64.so" || die "cloud_redirect64.so publicado nao e 64-bit"
+    install -m 755 "$TMP/cloud_redirect64.so" "$CloudRedirectDir/cloud_redirect.so"
+    install -m 755 "$TMP/cloud_redirect_cli64" "$CloudRedirectDir/cloud_redirect_cli"
 }
 
 instalar_ui() {
-    info "baixando a UI da release"
-    if ( baixar_verificado "$CloudRedirectUI" "$TMP/cloud_redirect_ui" ) >/dev/null 2>&1; then
-        install -m 755 "$TMP/cloud_redirect_ui" "$CloudRedirectAppDir/cloud-redirect-ui"
-        ok "UI baixada da release"
-        return 0
-    fi
-    warn "UI indisponivel na release; compilando do fonte"
-    command -v cmake >/dev/null 2>&1 || die "instale cmake para compilar a UI"
-    obter_fonte_cr
-    pkg-config --exists Qt6Core Qt6Quick 2>/dev/null \
-        || die "instale Qt6 em desenvolvimento (Core, Quick, QuickControls2, DBus, Network) para compilar a UI"
-    cmake -S "$FONTE_CR/ui-linux" -B "$FONTE_CR/ui-linux/build" -DCMAKE_BUILD_TYPE=Release >/dev/null 2>&1
-    cmake --build "$FONTE_CR/ui-linux/build" --target cloud-redirect-ui \
-        -j"$(nproc 2>/dev/null || echo 2)" >/dev/null
-    [ -x "$FONTE_CR/ui-linux/build/cloud-redirect-ui" ] || die "binario da UI nao encontrado"
-    install -m 755 "$FONTE_CR/ui-linux/build/cloud-redirect-ui" "$CloudRedirectAppDir/cloud-redirect-ui"
-}
-
-icone_path() {
-    local tam="$1" dst="$TMP/icons/cloudredirect-$1.png"
-    if [ -n "${FONTE_CR:-}" ] && [ -f "$FONTE_CR/ui-linux/src/icons/cloudredirect-$tam.png" ]; then
-        printf '%s\n' "$FONTE_CR/ui-linux/src/icons/cloudredirect-$tam.png"
-        return 0
-    fi
-    [ -f "$dst" ] || { mkdir -p "$TMP/icons"; baixar "$CR_RAW/ui-linux/src/icons/cloudredirect-$tam.png" "$dst"; }
-    printf '%s\n' "$dst"
+    info "baixando a UI"
+    baixar_verificado "$CloudRedirectUI" "$TMP/cloud_redirect_ui"
+    install -m 755 "$TMP/cloud_redirect_ui" "$CloudRedirectAppDir/cloud-redirect-ui"
 }
 
 instalar_cr() {
@@ -192,7 +133,8 @@ instalar_cr() {
     local tam
     for tam in 16 24 32 48 64 128 256 512; do
         mkdir -p "$IconRoot/${tam}x${tam}/apps"
-        install -m 644 "$(icone_path "$tam")" "$IconRoot/${tam}x${tam}/apps/cloudredirect.png"
+        baixar "$CR_RAW/ui-linux/src/icons/cloudredirect-$tam.png" "$TMP/icon-$tam.png"
+        install -m 644 "$TMP/icon-$tam.png" "$IconRoot/${tam}x${tam}/apps/cloudredirect.png"
     done
     if command -v gtk-update-icon-cache >/dev/null 2>&1; then
         gtk-update-icon-cache -f -t "$IconRoot" >/dev/null 2>&1 || true
@@ -220,33 +162,6 @@ EOF
     ok "hook, CLI e UI instalados em $CloudRedirectDir"
 }
 
-garantir_launcher() {
-    local launcher="$SteamInstallDir/steam.sh" tmp cr exp_ln
-    [ -f "$launcher" ] || { warn "steam.sh nao encontrado; hook nao religado"; return 0; }
-    if grep -q 'cloud_redirect\.so' "$launcher"; then
-        ok "o launcher da Steam carrega o CloudRedirect"
-        return 0
-    fi
-    [ -f "$CloudRedirectDir/cloud_redirect.so" ] \
-        || { warn "$CloudRedirectDir/cloud_redirect.so ausente; hook nao religado"; return 0; }
-    if ! grep -qE '^[[:space:]]*INJECT_SLS=' "$launcher" || ! grep -q 'export \$INJECT_SLS' "$launcher"; then
-        warn "steam.sh mudou: ancora do INJECT_SLS nao encontrada; hook nao religado"
-        return 0
-    fi
-    cr="INJECT_CR=\"LD_PRELOAD=$CloudRedirectDir/cloud_redirect.so\""
-    exp_ln='export $INJECT_CR &> /dev/null'
-    tmp="$(mktemp "${launcher}.tmp.XXXXXX")" || die "impossivel escrever em $launcher"
-    awk -v cr="$cr" -v exp_ln="$exp_ln" '
-        /^[[:space:]]*INJECT_SLS=/ { print; print "    " cr; next }
-        /export \$INJECT_SLS/ { print; print "        " exp_ln; next }
-        { print }
-    ' "$launcher" > "$tmp"
-    bash -n "$tmp" || { rm -f "$tmp"; die "steam.sh ficou invalido; patch nao aplicado"; }
-    chmod --reference="$launcher" "$tmp" || { rm -f "$tmp"; die "falha ao preservar as permissoes de $launcher"; }
-    mv -f "$tmp" "$launcher" || die "falha ao gravar $launcher"
-    ok "hook do CloudRedirect religado no steam.sh"
-}
-
 ajustar_sls_config() {
     local cfg="$HOME/.config/SLSsteam/config.yaml"
     [ -f "$cfg" ] || { warn "config do SLSsteam ausente; ajuste Plugins: yes e DisableCloud: no manualmente"; return 0; }
@@ -263,24 +178,14 @@ ajustar_sls_config() {
 }
 
 main() {
-    printf "${c_bold}CloudRedirect pt-BR${c_reset}\n"
+    printf '%b\n' "${c_bold}CloudRedirect pt-BR${c_reset}"
     checar_requisitos
     rodar_slssteam
     ajustar_sls_config
     instalar_cr
-    garantir_launcher
 
     printf "\n"
-    ok "pronto. Reinicie a Steam; a UI abre pelo menu ou por $CloudRedirectAppDir/cloud-redirect-ui"
-    if command -v flatpak >/dev/null 2>&1; then
-        if flatpak list --user --app --columns=application 2>/dev/null | grep -qx 'org.cloudredirect.CloudRedirect'; then
-            info "removendo o app CloudRedirect duplicado do flatpak (a UI deste repo e a nativa)"
-            flatpak uninstall --user org.cloudredirect.CloudRedirect --assumeyes --noninteractive >/dev/null 2>&1 || true
-            flatpak uninstall --user --unused --assumeyes --noninteractive >/dev/null 2>&1 || true
-            flatpak remote-delete --user cloudredirect --force >/dev/null 2>&1 || true
-            ok "app flatpak do CloudRedirect removido"
-        fi
-    fi
+    ok "pronto. Reinicie a Steam; a UI abre pelo menu."
 }
 
 main "$@"

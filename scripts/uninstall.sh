@@ -63,7 +63,7 @@ confirmar() {
 }
 
 main() {
-    printf '%s\n' "${c_bold}Removedor do CloudRedirect pt-BR${c_reset}"
+    printf '%b\n' "${c_bold}Removedor do CloudRedirect pt-BR${c_reset}"
     confirmar
 
     titulo "Removendo CloudRedirect"
