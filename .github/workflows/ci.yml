@@ -125,25 +125,33 @@ jobs:
             dist-release/cloud_redirect_ui
             SHA256SUMS
           if-no-files-found: error
+      - name: Release notes
+        run: |
+          ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
+          {
+            printf 'Versão %s — build automático de %s.\n\n' "$ver" "${GITHUB_SHA:0:7}"
+            printf -- '- 32-bit: `cloud_redirect.so`, `cloud_redirect_cli`\n'
+            printf -- '- 64-bit: `cloud_redirect64.so`, `cloud_redirect_cli64`\n'
+            printf -- '- UI Qt6: `cloud_redirect_ui`\n'
+            printf -- '- Checksums: `SHA256SUMS` (o instalador confere)\n\n'
+            printf 'Créditos: crghofficial/cloudredirect, AceSLS/SLSsteam, niwia/ASSella. MIT.'
+          } > NOTES.md
       - name: Publish versioned release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
-          notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit e 64-bit)."
           gh release view "v${ver}" >/dev/null 2>&1 || \
-            gh release create "v${ver}" --title "CloudRedirect ${ver}" --notes "$notes" \
-              dist-release/cloud_redirect.so dist-release/cloud_redirect_cli dist-release/cloud_redirect64.so dist-release/cloud_redirect_cli64 dist-release/cloud_redirect_ui SHA256SUMS
-          gh release upload "v${ver}" SHA256SUMS --clobber
+            gh release create "v${ver}" --title "CloudRedirect ${ver}" --notes-file NOTES.md
+          gh release upload "v${ver}" dist-release/cloud_redirect.so dist-release/cloud_redirect_cli dist-release/cloud_redirect64.so dist-release/cloud_redirect_cli64 dist-release/cloud_redirect_ui SHA256SUMS --clobber
       - name: Publish rolling release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
-          notes="Versão ${ver} — build automático de ${GITHUB_SHA:0:7} (hook + CLI 32-bit e 64-bit)."
           gh release view latest >/dev/null 2>&1 || \
-            gh release create latest --title "CloudRedirect ${ver}" --notes "$notes"
-          gh release edit latest --title "CloudRedirect ${ver}" --notes "$notes"
+            gh release create latest --title "CloudRedirect ${ver}" --notes-file NOTES.md
+          gh release edit latest --title "CloudRedirect ${ver}" --notes-file NOTES.md
           gh release upload latest dist-release/cloud_redirect.so dist-release/cloud_redirect_cli dist-release/cloud_redirect64.so dist-release/cloud_redirect_cli64 dist-release/cloud_redirect_ui SHA256SUMS --clobber
