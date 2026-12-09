@@ -140,6 +140,11 @@ static constexpr int64_t kConcurrentFetchWindowMs = 10000;
 // slower is served from local state and picked up by the background warm instead.
 // Well below the Steam client watchdog (~4.5s) to avoid stalled cross-thread pipe.
 static constexpr int kServeFetchDeadlineMs = 3000;
+// Changelist wait budget: at most one bounded wait per window, so a startup
+// scan over many apps cannot sum stalls past the client watchdog. Calls
+// inside the window serve local immediately.
+static constexpr int64_t kChangelistWaitBudgetWindowMs = 15000;
+static std::atomic<int64_t> g_lastChangelistWaitMs{0};
 static void RefreshServeCache(uint32_t accountId, uint32_t appId,
                               const StateFetchResult& result) {
     if (result.status != StateFetchStatus::Ok) return; // only cache good reads
@@ -578,7 +583,7 @@ StateFetchResult FetchCloudStateBounded(uint32_t accountId, uint32_t appId,
     return { StateFetchStatus::Timeout, {} };
 }
 
-// Non-blocking serve: return cached snapshot immediately; refresh in bg without blocking.
+// Changelist serve: fresh cache now; cold cache takes the budget-gated bounded wait.
 StateFetchResult FetchCloudStateServeImmediate(uint32_t accountId, uint32_t appId) {
     StateFetchResult result{ StateFetchStatus::Timeout, {} };
     bool cacheHit = false;
@@ -594,7 +599,21 @@ StateFetchResult FetchCloudStateServeImmediate(uint32_t accountId, uint32_t appI
             }
         }
     }
-    if (cacheHit) StartBackgroundFetch(accountId, appId);
+    if (cacheHit) {
+        StartBackgroundFetch(accountId, appId);
+        return result;
+    }
+    // Cold cache: the first changelist of a launch burst must wait (bounded)
+    // or Steam launches the game without downloading cloud saves. One wait
+    // per budget window caps the summed stall on the network thread; the
+    // bounded worker keeps warming the cache after a timeout.
+    const int64_t nowMs = NowMs();
+    int64_t lastWait = g_lastChangelistWaitMs.load(std::memory_order_relaxed);
+    if (nowMs - lastWait >= kChangelistWaitBudgetWindowMs &&
+        g_lastChangelistWaitMs.compare_exchange_strong(
+            lastWait, nowMs, std::memory_order_relaxed)) {
+        return FetchCloudStateBounded(accountId, appId, kServeFetchDeadlineMs);
+    }
     return result;
 }
 

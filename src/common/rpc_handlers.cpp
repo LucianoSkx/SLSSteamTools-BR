@@ -623,9 +623,9 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
 
     if (CloudStorage::IsCloudActive()) {
         SetRpcCrashContext("GetChangelist:fetch-cloud", "Cloud.GetAppFileChangelist#1", appId);
-        // Never block Steam's network thread: serve the cached snapshot and
-        // refresh in background. The bounded variant hard-blocks here (no
-        // yield hook on Linux) and trips the client watchdog -> SIGABRT.
+        // Serve the cached snapshot when fresh; on a cold cache the serve
+        // path waits bounded (one changelist wait per budget window, see
+        // app_state.cpp) or Steam launches the game with no cloud saves.
         auto stateResult = CloudStorage::FetchCloudStateServeImmediate(
             accountId, appId);
         if (stateResult.status == CloudStorage::StateFetchStatus::Ok) {
