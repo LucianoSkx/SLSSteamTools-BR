@@ -596,14 +596,14 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
                 g_cachedAppBuildIdHwm.erase(cacheKey);
                 // Fall through to full fetch below
             } else {
-                LOG("[NS-CL] GetAppFileChangelist app=%u: repeat call, CN unchanged (%llu), returning cached empty delta",
+                // CN unchanged, but a previous serve may have failed to
+                // download (quota 404s): fall through and let the main path
+                // re-serve whatever is missing locally instead of trusting
+                // the sent-full flag for the rest of the session.
+                LOG("[NS-CL] GetAppFileChangelist app=%u: repeat call, CN unchanged (%llu), "
+                    "verifying local presence on the full path",
                     appId, cachedCN);
-                PB::Writer body;
-                body.WriteVarint(1, cachedCN);
-                body.WriteVarint(3, 1); // is_only_delta = 1
-                body.WriteString(5, GetMachineName());
-                body.WriteVarint(6, cachedBuildId);
-                return body;
+                (void)cachedBuildId;
             }
         }
     }
@@ -761,15 +761,10 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
 
             serverChangeNumber = cloudCN;
 
-            if (clientChangeNumber > cloudCN) {
-                // Client ahead of cloud (failed batch). Never overwrite local
-                // files with older cloud versions, but restore cloud files
-                // missing locally (e.g. saves never downloaded to this machine
-                // because their launch answered empty).
-                responseIsDelta = true;
-                // Presence from local storage, not the local manifest: after a
-                // failed publish the manifest is stale/empty while the stored
-                // files are already durable locally.
+            // Append cloud files missing from local storage. Presence comes
+            // from GetFileList, not the local manifest: after a failed publish
+            // the manifest is stale/empty while stored files are durable.
+            auto serveMissingLocal = [&]() {
                 std::unordered_set<std::string> localFiles;
                 for (const auto& fe : LocalStorage::GetFileList(accountId, appId))
                     localFiles.insert(fe.filename);
@@ -783,14 +778,26 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
                     fe.rawSize = entry.size;
                     files.push_back(std::move(fe));
                 }
+            };
+
+            if (clientChangeNumber > cloudCN) {
+                // Client ahead of cloud (failed batch). Never overwrite local
+                // files with older cloud versions, but restore cloud files
+                // missing locally (e.g. saves never downloaded to this machine
+                // because their launch answered empty).
+                responseIsDelta = true;
+                serveMissingLocal();
                 LOG("[NS-CL] GetAppFileChangelist app=%u: clientCN=%llu > cloudCN=%llu "
                     "(failed batch), restoring %zu cloud files missing locally",
                     appId, clientChangeNumber, cloudCN, files.size());
             } else if (alreadySentFull) {
-                // Subsequent call: empty delta (avoids stale SHA/timestamp conflicts).
+                // Subsequent call: empty delta (avoids stale SHA/timestamp
+                // conflicts) unless cloud files are missing locally -- their
+                // earlier download may have failed, so serve those again.
                 responseIsDelta = true;
-                LOG("[NS-CL] GetAppFileChangelist app=%u: already sent full manifest this session, returning empty delta at CN=%llu",
-                    appId, cloudCN);
+                serveMissingLocal();
+                LOG("[NS-CL] GetAppFileChangelist app=%u: already sent full manifest this session, returning %zu-file delta at CN=%llu",
+                    appId, files.size(), cloudCN);
             } else {
                 // First call: full manifest. Use cloud timestamps so subsequent
                 // compares see the same remotetime (avoids false conflicts).
