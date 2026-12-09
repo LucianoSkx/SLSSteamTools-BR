@@ -23,8 +23,6 @@ CR_REL="https://github.com/LucianoSkx/SLSSteamTools-BR/releases/download/latest"
 CR_RAW="https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/$CR_BRANCH"
 CloudRedirectLib="$CR_REL/cloud_redirect.so"
 CloudRedirectCLI="$CR_REL/cloud_redirect_cli"
-CloudRedirectLib64="$CR_REL/cloud_redirect64.so"
-CloudRedirectCLI64="$CR_REL/cloud_redirect_cli64"
 CloudRedirectUI="$CR_REL/cloud_redirect_ui"
 CloudRedirectSums="$CR_REL/SHA256SUMS"
 
@@ -84,22 +82,24 @@ rodar_slssteam() {
     bash "$TMP/slssteam-run.sh"
 }
 
-cliente_64() {
-    [ -x "$SteamInstallDir/steamrt64/steam" ] \
-        && [ -e "$SteamInstallDir/.steam-enable-steamrt64-client" ]
+exigir_cliente_64() {
+    if [ ! -x "$SteamInstallDir/steamrt64/steam" ] \
+        || [ ! -e "$SteamInstallDir/.steam-enable-steamrt64-client" ]; then
+        die "cliente 64-bit da Steam nao esta ativo em $SteamInstallDir"
+    fi
 }
 
 el64() {
     [ "$(od -An -tx1 -N5 "$1" | tr -d ' \n')" = "7f454c4602" ]
 }
 
-instalar_hook_64() {
-    info "cliente Steam 64-bit: baixando hook e CLI"
-    baixar_verificado "$CloudRedirectLib64" "$TMP/cloud_redirect64.so"
-    baixar_verificado "$CloudRedirectCLI64" "$TMP/cloud_redirect_cli64"
-    el64 "$TMP/cloud_redirect64.so" || die "cloud_redirect64.so publicado nao e 64-bit"
-    install -m 755 "$TMP/cloud_redirect64.so" "$CloudRedirectDir/cloud_redirect.so"
-    install -m 755 "$TMP/cloud_redirect_cli64" "$CloudRedirectDir/cloud_redirect_cli"
+instalar_hook() {
+    info "baixando hook e CLI (64-bit)"
+    baixar_verificado "$CloudRedirectLib" "$TMP/cloud_redirect.so"
+    baixar_verificado "$CloudRedirectCLI" "$TMP/cloud_redirect_cli"
+    el64 "$TMP/cloud_redirect.so" || die "cloud_redirect.so publicado nao e 64-bit"
+    install -m 755 "$TMP/cloud_redirect.so" "$CloudRedirectDir/cloud_redirect.so"
+    install -m 755 "$TMP/cloud_redirect_cli" "$CloudRedirectDir/cloud_redirect_cli"
 }
 
 instalar_ui() {
@@ -112,19 +112,7 @@ instalar_cr() {
     titulo "2/2  CloudRedirect"
     mkdir -p "$CloudRedirectDir" "$CloudRedirectAppDir" "$ApplicationDirectory"
 
-    if cliente_64; then
-        instalar_hook_64
-    else
-        info "baixando hook e CLI ($CR_BRANCH)"
-        baixar_verificado "$CloudRedirectLib" "$CloudRedirectDir/cloud_redirect.so"
-        baixar_verificado "$CloudRedirectCLI" "$CloudRedirectDir/cloud_redirect_cli"
-        chmod 755 "$CloudRedirectDir/cloud_redirect.so"
-        chmod 755 "$CloudRedirectDir/cloud_redirect_cli"
-        if command -v file >/dev/null 2>&1; then
-            file -b "$CloudRedirectDir/cloud_redirect.so" | grep -q 'ELF 32-bit' \
-                || die "cloud_redirect.so nao e 32-bit; o runtime da Steam nao vai carregar"
-        fi
-    fi
+    instalar_hook
     install -m 755 "$CloudRedirectDir/cloud_redirect.so" "$CloudRedirectAppDir/cloud_redirect.so"
     install -m 755 "$CloudRedirectDir/cloud_redirect_cli" "$CloudRedirectAppDir/cloud_redirect_cli"
 
@@ -182,6 +170,7 @@ main() {
     checar_requisitos
     rodar_slssteam
     ajustar_sls_config
+    exigir_cliente_64
     instalar_cr
 
     printf "\n"
