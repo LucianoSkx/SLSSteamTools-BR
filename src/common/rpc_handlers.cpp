@@ -762,13 +762,25 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
             serverChangeNumber = cloudCN;
 
             if (clientChangeNumber > cloudCN) {
-                // Client ahead of cloud (failed batch). IDA-verified: Steam iterates
-                // ALL response files through sub_138532B20 regardless of CN match.
-                // Zero files = zero damage.
+                // Client ahead of cloud (failed batch). Never overwrite local
+                // files with older cloud versions, but restore cloud files
+                // missing locally (e.g. saves never downloaded to this machine
+                // because their launch answered empty).
                 responseIsDelta = true;
+                auto localManifest = CloudStorage::LoadLocalManifest(accountId, appId);
+                for (const auto& [filename, entry] : cloudManifest) {
+                    if (IsReservedBlobFilename(filename)) continue;
+                    if (localManifest.find(filename) != localManifest.end()) continue;
+                    LocalStorage::FileEntry fe;
+                    fe.filename = filename;
+                    fe.sha = entry.sha;
+                    fe.timestamp = entry.timestamp;
+                    fe.rawSize = entry.size;
+                    files.push_back(std::move(fe));
+                }
                 LOG("[NS-CL] GetAppFileChangelist app=%u: clientCN=%llu > cloudCN=%llu "
-                    "(failed batch), returning empty delta to protect local saves",
-                    appId, clientChangeNumber, cloudCN);
+                    "(failed batch), restoring %zu cloud files missing locally",
+                    appId, clientChangeNumber, cloudCN, files.size());
             } else if (alreadySentFull) {
                 // Subsequent call: empty delta (avoids stale SHA/timestamp conflicts).
                 responseIsDelta = true;
