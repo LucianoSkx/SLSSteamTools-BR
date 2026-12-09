@@ -19,12 +19,13 @@ suportado.
 
 ## Plugins Lua (ASSella)
 
-Os plugins do SLSsteam (`spacebunny`, `styx`, `lobster`, `lettuce`) vêm do
-[ASSella](https://github.com/niwia/ASSella), que também preenche
-`AdditionalDepots:`/`DecryptionKeys:`. No Arch, instale antes o `fuse2`:
+Baixa depots, chaves e os plugins Lua do SLSsteam (`spacebunny`, `styx`,
+`lobster`, `lettuce`), além de preencher `AdditionalDepots:`/`DecryptionKeys:`.
+Usa o instalador do próprio upstream e precisa de `libfuse2` (no Arch, `fuse2`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash -s -- --uninstall
 ```
 
 Dados em `~/.local/share/ACCELA/`; os `.lua` ficam em
