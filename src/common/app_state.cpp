@@ -30,9 +30,12 @@ static ICloudProvider* g_stateProvider = nullptr;
 // FetchCloudState never reads it; it only refreshes it on each live fetch.
 namespace {
 
-// Staleness ceiling. Covers a download burst (serve runs right after the
-// GetChangelist that warmed the cache) while bounding cross-machine staleness.
-constexpr int64_t kServeCacheMaxAgeMs = 3000;
+// Staleness ceiling. A launch runs GetChangelist -> LaunchIntent (session
+// acquire, with provider retries) -> FileDownload tens of seconds later;
+// the cache must span that gap or downloads lose the SHA needed to address
+// blobs. Cross-machine staleness stays bounded by the foreign-session guard
+// and by PublishCloudState's always-live CN regression re-check.
+constexpr int64_t kServeCacheMaxAgeMs = 120000;
 
 struct ServeCacheEntry {
     uint64_t cn = 0;

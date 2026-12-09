@@ -767,10 +767,15 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
                 // missing locally (e.g. saves never downloaded to this machine
                 // because their launch answered empty).
                 responseIsDelta = true;
-                auto localManifest = CloudStorage::LoadLocalManifest(accountId, appId);
+                // Presence from local storage, not the local manifest: after a
+                // failed publish the manifest is stale/empty while the stored
+                // files are already durable locally.
+                std::unordered_set<std::string> localFiles;
+                for (const auto& fe : LocalStorage::GetFileList(accountId, appId))
+                    localFiles.insert(fe.filename);
                 for (const auto& [filename, entry] : cloudManifest) {
                     if (IsReservedBlobFilename(filename)) continue;
-                    if (localManifest.find(filename) != localManifest.end()) continue;
+                    if (localFiles.count(filename) > 0) continue;
                     LocalStorage::FileEntry fe;
                     fe.filename = filename;
                     fe.sha = entry.sha;
