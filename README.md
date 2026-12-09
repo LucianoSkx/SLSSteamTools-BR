@@ -52,7 +52,11 @@ os plugins Lua) e `diagnose.sh` (coleta logs) em `scripts/`.
 
 ## Créditos
 
-[crghofficial](https://github.com/crghofficial/cloudredirect) (CloudRedirect
-original), [AceSLS](https://github.com/AceSLS/SLSsteam) (SLSsteam) e
-[niwia](https://github.com/niwia) (ASSella). Licença do upstream:
-[LICENSE](LICENSE).
+| Projeto | O que veio dele |
+|---|---|
+| [crghofficial/cloudredirect](https://github.com/crghofficial/cloudredirect) | Projeto original: protocolo do hook, CLI e UI. |
+| [AceSLS/SLSsteam](https://github.com/AceSLS/SLSsteam) | SLSsteam, carregado via `LD_AUDIT`. |
+| [niwia/ASSella](https://github.com/niwia/ASSella) | Depots, chaves e plugins Lua. |
+| [Deadboy666/h3adcr-b](https://github.com/Deadboy666/h3adcr-b) | Inspiração do injetor anterior (não é mais dependência). |
+
+Licença MIT © 2026 Selectively11, mantida em [LICENSE](LICENSE).
