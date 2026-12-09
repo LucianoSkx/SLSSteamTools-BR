@@ -284,10 +284,9 @@ static void DoInit()
     g_initialized.store(true, std::memory_order_release);
     DebugLog("[CR] DoInit: SUCCESS\n");
     Log::Info("CloudRedirect initialized successfully (all hooks active)");
-    // Suppress the "Loaded successfully" desktop popup. The host stack already
-    // shows its own load notification on every Steam start, so a second popup
-    // here is redundant noise. The critical/error Notify() calls elsewhere are
-    // kept so genuine init failures still surface to the user.
+    // Load popup, gated by the notifications_enabled toggle ("show a desktop
+    // notification when CloudRedirect loads"). Notify() re-checks the toggle.
+    Notify("CloudRedirect carregado com sucesso");
 }
 
 
