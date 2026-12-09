@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <sstream>
 #include <chrono>
+#include <thread>
 #include <ctime>
 #include <cstring>
 #include <list>
@@ -1150,7 +1151,8 @@ static void InvalidateBlobIndex(uint32_t accountId, uint32_t appId) {
 std::vector<uint8_t> RetrieveBlob(uint32_t accountId, uint32_t appId,
                                    const std::string& filename,
                                    bool* found,
-                                   const std::string& expectedShaHex) {
+                                   const std::string& expectedShaHex,
+                                   bool retryAfterQuota) {
     if (found) *found = false;
     
     std::string localPath = LocalBlobPath(accountId, appId, filename);
@@ -1449,6 +1451,18 @@ std::vector<uint8_t> RetrieveBlob(uint32_t accountId, uint32_t appId,
             }
         }
         
+        // Provider failures above are indistinguishable from genuine misses:
+        // a quota-saturated Drive list reports existing blobs as not found
+        // (verified directly against the API). The quota window is per-minute,
+        // so wait it out and resolve/download once more before failing the
+        // download Steam is waiting on (HttpServer thread).
+        if (retryAfterQuota) {
+            LOG("[CloudStorage] RetrieveBlob: cloud miss for %s, waiting out "
+                "the quota window and retrying once", filename.c_str());
+            std::this_thread::sleep_for(std::chrono::seconds(35));
+            return RetrieveBlob(accountId, appId, filename, found,
+                                expectedShaHex, false);
+        }
         LOG("[CloudStorage] RetrieveBlob: not found anywhere: %s", filename.c_str());
         return {};
     }

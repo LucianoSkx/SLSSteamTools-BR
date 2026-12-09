@@ -36,7 +36,8 @@ bool StoreBlobStaged(uint32_t accountId, uint32_t appId, uint64_t batchId,
 std::vector<uint8_t> RetrieveBlob(uint32_t accountId, uint32_t appId,
                                    const std::string& filename,
                                    bool* found = nullptr,
-                                   const std::string& expectedShaHex = {});
+                                   const std::string& expectedShaHex = {},
+                                   bool retryAfterQuota = true);
 
 bool DeleteBlob(uint32_t accountId, uint32_t appId,
                 const std::string& filename);
