@@ -126,6 +126,10 @@ void ShutdownRpcHandlers() {
 // Track (account, app) pairs that received a full manifest this session.
 static std::unordered_set<uint64_t> g_fullManifestSentApps;
 static std::mutex g_fullManifestSentMutex;
+// Leaked, never-destructed: prefetch workers may touch these during exit.
+static std::mutex& g_prefetchMutex = *new std::mutex();
+static std::unordered_set<std::string>& g_prefetchInflight =
+    *new std::unordered_set<std::string>();
 
 // Per-(account, app) cached CN and buildId for the fast repeat-call path.
 static std::unordered_map<uint64_t, uint64_t> g_cachedCloudCN;
@@ -851,6 +855,39 @@ RpcResult HandleGetChangelist(uint32_t appId, const std::vector<PB::Field>& reqB
             g_fullManifestSentApps.insert(cacheKey);
             g_cachedCloudCN[cacheKey] = serverChangeNumber;
             g_cachedAppBuildIdHwm[cacheKey] = appBuildIdHwm;
+        }
+    }
+
+    // Prefetch announced blobs in the background: Steam requests them seconds
+    // later via the local HTTP server, and a quota retry inside that request
+    // can exceed Steam's download patience (cancelled at 0 bytes). Warming
+    // the local cache here turns that GET into a local hit. Files whose
+    // local SHA already matches the announced one are skipped.
+    if (haveFetchedState && CloudStorage::IsCloudActive() && !files.empty()) {
+        std::vector<LocalStorage::FileEntry> announced = files;
+        try {
+            std::thread([accountId, appId, announced]() {
+                std::unordered_map<std::string, std::vector<unsigned char>> localSha;
+                for (const auto& fe : LocalStorage::GetFileList(accountId, appId))
+                    localSha[fe.filename] = fe.sha;
+                for (const auto& fe : announced) {
+                    auto it = localSha.find(fe.filename);
+                    if (it != localSha.end() && it->second == fe.sha) continue;
+                    std::string key = std::to_string(accountId) + "/" +
+                                      std::to_string(appId) + "/" + fe.filename;
+                    {
+                        std::lock_guard<std::mutex> lk(g_prefetchMutex);
+                        if (!g_prefetchInflight.insert(key).second) continue;
+                    }
+                    bool found = false;
+                    CloudStorage::RetrieveBlob(accountId, appId, fe.filename, &found, {});
+                    {
+                        std::lock_guard<std::mutex> lk(g_prefetchMutex);
+                        g_prefetchInflight.erase(key);
+                    }
+                }
+            }).detach();
+        } catch (...) {
         }
     }
 
