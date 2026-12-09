@@ -35,9 +35,13 @@ protected:
     const char* TokenEndpointPath() const override { return "/token"; }
     const char* AuthFailureName() const override { return "Google Drive"; }
     std::string BuildRefreshBody(const std::string& refreshToken) const override;
+    std::string OAuthClientId() const override;
     bool IsRateLimited(int status, const std::string& body) const override;
 
 private:
+    std::string EffectiveClientId() const;
+    std::string EffectiveClientSecret() const;
+
     // Google Drive folder/file ID cache
     std::unordered_map<std::string, std::string> m_folders;
     std::unordered_map<std::string, std::chrono::steady_clock::time_point> m_missingFolders; // negative cache with TTL

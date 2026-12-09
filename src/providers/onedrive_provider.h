@@ -34,6 +34,7 @@ protected:
     const char* TokenEndpointPath() const override { return "/consumers/oauth2/v2.0/token"; }
     const char* AuthFailureName() const override { return "OneDrive"; }
     std::string BuildRefreshBody(const std::string& refreshToken) const override;
+    std::string OAuthClientId() const override;
     bool IsRateLimited(int status, const std::string& body) const override;
 
 private:

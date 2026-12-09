@@ -41,6 +41,8 @@ void OneDriveProvider::InvalidateItemId(const std::string& itemPath) {
     m_itemIdCache.erase(itemPath);
 }
 
+std::string OneDriveProvider::OAuthClientId() const { return CLIENT_ID; }
+
 std::string OneDriveProvider::BuildRefreshBody(const std::string& refreshToken) const {
     return "client_id=" + UrlEncode(CLIENT_ID) +
         "&client_secret=" + UrlEncode(CLIENT_SECRET) +

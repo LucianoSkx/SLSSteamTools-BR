@@ -29,6 +29,35 @@ static const char* GDRIVE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 static const char* GDRIVE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 static const char* GDRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
+// Own-project credentials from config.json next to the token file; absent
+// values fall back to the shared public client above.
+static QJsonObject readSiblingConfig(const QString& tokenPath)
+{
+    QFile f(QFileInfo(tokenPath).absolutePath() + "/config.json");
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    return QJsonDocument::fromJson(f.readAll()).object();
+}
+static QString effectiveGDriveClientId(const QString& tokenPath)
+{
+    QString id = readSiblingConfig(tokenPath).value("gdrive_client_id").toString();
+    return id.isEmpty() ? QString(GDRIVE_CLIENT_ID) : id;
+}
+static QString effectiveGDriveClientSecret(const QString& tokenPath)
+{
+    QString s = readSiblingConfig(tokenPath).value("gdrive_client_secret").toString();
+    return s.isEmpty() ? QString(GDRIVE_CLIENT_SECRET) : s;
+}
+static QString effectiveGDriveScope(const QString& tokenPath)
+{
+    auto cfg = readSiblingConfig(tokenPath);
+    bool custom = !cfg.value("gdrive_client_id").toString().isEmpty() &&
+                  !cfg.value("gdrive_client_secret").toString().isEmpty();
+    // Own project: full Drive scope so files created by the shared public
+    // client stay visible; drive.file would hide them from the new client.
+    return custom ? QStringLiteral("https://www.googleapis.com/auth/drive")
+                  : QString(GDRIVE_SCOPE);
+}
+
 // OneDrive (using rclone's public client ID)
 static const char* ONEDRIVE_CLIENT_ID = "b15665d9-eda6-4092-8539-0eec376afd59";
 static const char* ONEDRIVE_CLIENT_SECRET = "qtyfaBBYA403=unZUP40~_#";
@@ -214,10 +243,10 @@ void OAuthService::startAuth(const QString &provider, const QString &tokenPath)
 
     if (provider == "gdrive") {
         authUrl.setUrl(GDRIVE_AUTH_URL);
-        params.addQueryItem("client_id", GDRIVE_CLIENT_ID);
+        params.addQueryItem("client_id", effectiveGDriveClientId(m_tokenPath));
         params.addQueryItem("redirect_uri", m_redirectUri);
         params.addQueryItem("response_type", "code");
-        params.addQueryItem("scope", GDRIVE_SCOPE);
+        params.addQueryItem("scope", effectiveGDriveScope(m_tokenPath));
         params.addQueryItem("access_type", "offline");
         params.addQueryItem("prompt", "consent");
         params.addQueryItem("state", m_state);
@@ -353,8 +382,8 @@ void OAuthService::exchangeCodeForTokens(const QString &code, int retryCount)
     if (m_provider == "gdrive") {
         tokenUrl.setUrl(GDRIVE_TOKEN_URL);
         body.addQueryItem("code", code);
-        body.addQueryItem("client_id", GDRIVE_CLIENT_ID);
-        body.addQueryItem("client_secret", GDRIVE_CLIENT_SECRET);
+        body.addQueryItem("client_id", effectiveGDriveClientId(m_tokenPath));
+        body.addQueryItem("client_secret", effectiveGDriveClientSecret(m_tokenPath));
         body.addQueryItem("redirect_uri", m_redirectUri);
         body.addQueryItem("grant_type", "authorization_code");
         body.addQueryItem("code_verifier", m_codeVerifier);
@@ -421,6 +450,8 @@ void OAuthService::exchangeCodeForTokens(const QString &code, int retryCount)
         tokenObj["access_token"] = accessToken;
         tokenObj["refresh_token"] = refreshToken;
         tokenObj["expires_at"] = expiresAt;
+        if (m_provider == "gdrive")
+            tokenObj["client_id"] = effectiveGDriveClientId(m_tokenPath);
 
         QJsonDocument tokenDoc(tokenObj);
         QByteArray tokenJson = tokenDoc.toJson(QJsonDocument::Indented);

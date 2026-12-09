@@ -122,6 +122,7 @@ protected:
     virtual const char* TokenEndpointHost() const = 0;
     virtual const char* TokenEndpointPath() const = 0;
     virtual std::string BuildRefreshBody(const std::string& refreshToken) const = 0;
+    virtual std::string OAuthClientId() const { return {}; }
     virtual const char* AuthFailureName() const = 0;
     virtual const char* ApiHost() const = 0;
     virtual bool IsRateLimited(int status, const std::string& body) const = 0;
@@ -132,6 +133,7 @@ protected:
         std::string access;
         std::string refresh;
         int64_t expiresAt = 0;
+        std::string clientId;
     };
 
     Tokens m_tok;

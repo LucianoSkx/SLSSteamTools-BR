@@ -871,8 +871,19 @@ QString Backend::readAccessToken() const
         // Synchronous refresh with reduced timeout
         QNetworkAccessManager nam;
         QUrlQuery body;
-        body.addQueryItem("client_id", m_providerName == "onedrive" ? ONEDRIVE_CLIENT_ID : GDRIVE_CLIENT_ID);
-        body.addQueryItem("client_secret", m_providerName == "onedrive" ? ONEDRIVE_CLIENT_SECRET : GDRIVE_CLIENT_SECRET);
+        QString gdClientId = GDRIVE_CLIENT_ID;
+        QString gdClientSecret = GDRIVE_CLIENT_SECRET;
+        if (m_providerName != "onedrive") {
+            QFile cf(QFileInfo(defaultTokenPath("gdrive")).absolutePath() + "/config.json");
+            if (cf.open(QIODevice::ReadOnly)) {
+                auto co = QJsonDocument::fromJson(cf.readAll()).object();
+                QString cid = co.value("gdrive_client_id").toString();
+                QString csec = co.value("gdrive_client_secret").toString();
+                if (!cid.isEmpty() && !csec.isEmpty()) { gdClientId = cid; gdClientSecret = csec; }
+            }
+        }
+        body.addQueryItem("client_id", m_providerName == "onedrive" ? ONEDRIVE_CLIENT_ID : gdClientId);
+        body.addQueryItem("client_secret", m_providerName == "onedrive" ? ONEDRIVE_CLIENT_SECRET : gdClientSecret);
         body.addQueryItem("refresh_token", refreshToken);
         body.addQueryItem("grant_type", "refresh_token");
         if (m_providerName == "onedrive")

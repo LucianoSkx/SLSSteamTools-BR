@@ -26,9 +26,35 @@ static constexpr const char* CLIENT_ID =
     "1072944905499-vm2v2i5dvn0a0d2o4ca36i1vge8cvbn0.apps.googleusercontent.com";
 static constexpr const char* CLIENT_SECRET = "v6V3fKV_zWU7iw1DrpO1rknX";
 
+namespace {
+// User-provided OAuth credentials (own Google Cloud project) live in
+// config.json next to the token file; absent values fall back above.
+std::string ReadSiblingConfigString(const std::string& tokenPath, const char* key) {
+    auto slash = tokenPath.find_last_of('/');
+    if (slash == std::string::npos) return {};
+    std::ifstream in(tokenPath.substr(0, slash) + "/config.json");
+    if (!in) return {};
+    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (content.empty()) return {};
+    return Json::Parse(content)[key].str();
+}
+} // namespace
+
+std::string GoogleDriveProvider::EffectiveClientId() const {
+    auto v = ReadSiblingConfigString(m_tokenPath, "gdrive_client_id");
+    return v.empty() ? CLIENT_ID : v;
+}
+
+std::string GoogleDriveProvider::EffectiveClientSecret() const {
+    auto v = ReadSiblingConfigString(m_tokenPath, "gdrive_client_secret");
+    return v.empty() ? CLIENT_SECRET : v;
+}
+
+std::string GoogleDriveProvider::OAuthClientId() const { return EffectiveClientId(); }
+
 std::string GoogleDriveProvider::BuildRefreshBody(const std::string& refreshToken) const {
-    return "client_id=" + UrlEncode(CLIENT_ID) +
-        "&client_secret=" + UrlEncode(CLIENT_SECRET) +
+    return "client_id=" + UrlEncode(EffectiveClientId()) +
+        "&client_secret=" + UrlEncode(EffectiveClientSecret()) +
         "&refresh_token=" + UrlEncode(refreshToken) +
         "&grant_type=refresh_token";
 }
