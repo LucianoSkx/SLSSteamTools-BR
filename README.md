@@ -17,6 +17,20 @@ Steam no fim; para atualizar, rode o mesmo comando.
 Requisitos: Steam nativa (cliente 64-bit), `curl` e `7z`. Flatpak não é
 suportado.
 
+## Plugins Lua (ASSella)
+
+Os plugins do SLSsteam (`spacebunny`, `styx`, `lobster`, `lettuce`) vêm do
+[ASSella](https://github.com/niwia/ASSella), que também preenche
+`AdditionalDepots:`/`DecryptionKeys:`. No Arch, instale antes o `fuse2`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash
+```
+
+Dados em `~/.local/share/ACCELA/`; os `.lua` ficam em
+`~/.config/SLSsteam/plugins/`. Para ligar/desligar sem apagar nada:
+`scripts/toggle-plugins.sh on|off`.
+
 ## Configuração
 
 O hook só carrega com `DisableCloud: no` em
