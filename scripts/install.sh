@@ -150,27 +150,54 @@ EOF
     ok "hook, CLI e UI instalados em $CloudRedirectDir"
 }
 
-# Forca o status Online no proximo logon (sem tocar no pin do cliente):
-# WantsOfflineMode=0/AutoLogin=1 no loginusers.vdf + ePersonaState=1 no
-# localconfig.vdf. Idempotente; so avisa se a Steam reescrever por cima.
+# Forca o status Online no proximo logon (sem tocar no pin do cliente).
+# Edita com python3 preservando o formato VDF/JSON escapado; backup e
+# validacao antes de gravar. Idempotente.
 forcar_online() {
-    local lu lc
-    lu="$SteamInstallDir/config/loginusers.vdf"
-    if [ -f "$lu" ]; then
-        if grep -q 'WantsOfflineMode' "$lu" && ! grep -qE '"WantsOfflineMode"[[:space:]]+"0"' "$lu"; then
-            sed -i -E 's/("WantsOfflineMode"[[:space:]]+)"1"/\10/' "$lu" || warn "nao ajustei WantsOfflineMode em $lu"
-        fi
-        if ! grep -qE '"AutoLogin"[[:space:]]+"1"' "$lu"; then
-            sed -i -E 's/("AutoLogin"[[:space:]]+)"0"/\11/' "$lu" || warn "nao ajustei AutoLogin em $lu"
-        fi
-    fi
-    lc="$(find "$SteamInstallDir/userdata" -maxdepth 3 -name localconfig.vdf -print -quit 2>/dev/null)"
-    if [ -n "$lc" ]; then
-        if grep -q 'ePersonaState' "$lc" && ! grep -q 'ePersonaState\":1' "$lc"; then
-            sed -i -E 's/(ePersonaState\":)[0-9]+/\11/' "$lc" || warn "nao ajustei ePersonaState em $lc"
-        fi
-    fi
-    ok "Steam entra online sozinha no proximo logon (reinicie a Steam)"
+    command -v python3 >/dev/null 2>&1 || { warn "python3 ausente; nao forcei o status Online"; return 0; }
+    python3 - "$SteamInstallDir" <<'PYEOF' || warn "nao forcei o status Online (verifique loginusers.vdf/localconfig.vdf)"
+import pathlib, re, shutil, sys, tempfile
+steam_dir = pathlib.Path(sys.argv[1])
+
+def patch(path, subs):
+    try:
+        text = path.read_text(errors='ignore')
+    except OSError:
+        return False
+    novo = text
+    for pat, repl in subs:
+        novo = re.sub(pat, repl, novo)
+    if novo == text:
+        return False
+    # so grava se as chaves continuam balanceadas e quotadas
+    if novo.count('{') != novo.count('}') or novo.count('"') % 2:
+        return False
+    bak = path.with_name(path.name + '.bak-forcar-online')
+    try:
+        shutil.copy2(path, bak)
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + '.tmp.')
+        pathlib.Path(tmp).write_text(novo)
+        pathlib.Path(tmp).replace(path)
+    except OSError:
+        return False
+    return True
+
+lu = steam_dir / 'config' / 'loginusers.vdf'
+if lu.is_file():
+    patch(lu, [
+        (r'("WantsOfflineMode"[ 	]+)"1"', r'"0"'),
+        (r'("SkipOfflineModeWarning"[ 	]+)"0"', r'"1"'),
+        (r'("AutoLogin"[ 	]+)"0"', r'"1"'),
+    ])
+
+for lc in sorted((steam_dir / 'userdata').glob('*/config/localconfig.vdf')):
+    patch(lc, [
+        (r'(ePersonaState\":)\d+', r'\g<1>1'),
+        (r'("PersonaStateDesired"[ 	]+)"\d+"', r'"1"'),
+    ])
+print('ok')
+PYEOF
+    ok "status Online forcado no proximo logon (reinicie a Steam)"
 }
 
 ajustar_sls_config() {
