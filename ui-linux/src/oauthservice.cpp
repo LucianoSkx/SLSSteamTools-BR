@@ -47,15 +47,11 @@ static QString effectiveGDriveClientSecret(const QString& tokenPath)
     QString s = readSiblingConfig(tokenPath).value("gdrive_client_secret").toString();
     return s.isEmpty() ? QString(GDRIVE_CLIENT_SECRET) : s;
 }
-static QString effectiveGDriveScope(const QString& tokenPath)
+static QString effectiveGDriveScope(const QString& /*tokenPath*/)
 {
-    auto cfg = readSiblingConfig(tokenPath);
-    bool custom = !cfg.value("gdrive_client_id").toString().isEmpty() &&
-                  !cfg.value("gdrive_client_secret").toString().isEmpty();
-    // Own project: full Drive scope so files created by the shared public
-    // client stay visible; drive.file would hide them from the new client.
-    return custom ? QStringLiteral("https://www.googleapis.com/auth/drive")
-                  : QString(GDRIVE_SCOPE);
+    // Always the per-file scope: only files this app created are visible, and
+    // it needs no Google verification (that would flag any unverified app).
+    return QString(GDRIVE_SCOPE);
 }
 
 // OneDrive (using rclone's public client ID)

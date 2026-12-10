@@ -38,9 +38,9 @@ Credenciais próprias do Google Drive (opcional): crie um projeto no Google Clou
 ative a **Google Drive API** e um OAuth de tipo **Desktop app** com redirect
 `http://localhost:53692/callback`; publique o app para o refresh token não expirar.
 Coloque `gdrive_client_id` e `gdrive_client_secret` no mesmo `config.json` e
-reconecte o provedor na UI — com credencial própria o escopo vira completo
-(para enxergar os arquivos já existentes) e a cota deixa de ser a do client
-público compartilhado.
+reconecte o provedor na UI — o escopo é sempre `drive.file` (só os arquivos
+criados pelo app), sem aviso de app não verificado, e a cota deixa de ser a do
+client público compartilhado.
 
 O hook só carrega com `DisableCloud: no` em
 `~/.config/SLSsteam/config.yaml`; o instalador ajusta e mantém `Plugins: yes`.
