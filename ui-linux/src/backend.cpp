@@ -212,7 +212,7 @@ void Backend::scanStorageForApps()
     QDir dir(accountDir);
     if (!dir.exists()) return;
 
-    static const QSet<QString> metadataFiles = {"cn.dat", "root_token.dat", "file_tokens.dat", "deleted.dat"};
+    static const QSet<QString> metadataFiles = {"cn.dat", "root_token.dat", "file_tokens.dat", "deleted.dat", "root_token.cloudredirect", "file_tokens.cloudredirect"};
 
     QStringList appDirs = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const auto &appIdStr : appDirs) {

@@ -20,3 +20,5 @@ deps/
 build_host/
 /cloud_redirect.so
 /cloud_redirect_cli
+build32/
+build64/
