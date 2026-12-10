@@ -1,4 +1,4 @@
-# Reproducible builder for the 32-bit cloud_redirect.so.
+# Reproducible builder (glibc 2.35) para o hook 64-bit e o build 32-bit local.
 #
 # Ubuntu 22.04 ships glibc 2.35, old enough that the resulting preload library
 # loads inside the Steam runtime (building on a host with glibc >= 2.38 injects

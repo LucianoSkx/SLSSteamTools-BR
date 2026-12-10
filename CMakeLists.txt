@@ -158,7 +158,7 @@ set_target_properties(cloud_redirect PROPERTIES C_VISIBILITY_PRESET hidden CXX_V
 target_link_options(cloud_redirect PRIVATE -Wl,--exclude-libs,ALL)
 target_link_options(cloud_redirect PRIVATE
     -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/platform/linux/exports.map)
-# Steam on Linux is 32-bit; use LINUX_32BIT=ON when cross-compiling on 64-bit host
+# 64-bit e o padrao; LINUX_32BIT=ON so para o build local 32-bit (build.sh)
 # Match Steam's pre-C++11 ABI
 target_compile_definitions(cloud_redirect PRIVATE _GLIBCXX_USE_CXX11_ABI=0 _FILE_OFFSET_BITS=64)
 if(LINUX_32BIT)

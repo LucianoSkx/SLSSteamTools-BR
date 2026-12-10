@@ -32,7 +32,7 @@ Uso: curl -fsSL <url> | bash -s -- [opcoes]
      ./scripts/uninstall.sh [opcoes]
 
 Apaga o hook, a CLI e a UI do CloudRedirect, os icones e a entrada de menu.
-Steam, SLSsteam e o launcher ficam como estao.
+Steam, SLSsteam e o launcher ficam como estao. Se existir o Flatpak org.cloudredirect.CloudRedirect, ele tambem e removido (nada alem disso).
 
 Nao apaga dados: config, tokens OAuth, saves, backups e logs do CloudRedirect
 continuam em ~/.config/CloudRedirect.
@@ -94,9 +94,9 @@ main() {
         warn "para limpar, remova as linhas INJECT_CR/export \$INJECT_CR de steam.sh"
     fi
 
-    if command -v flatpak >/dev/null 2>&1; then
+    if command -v flatpak >/dev/null 2>&1 \
+        && flatpak list --user --app --columns=application 2>/dev/null | grep -qx 'org.cloudredirect.CloudRedirect'; then
         run_cmd flatpak uninstall --user org.cloudredirect.CloudRedirect --assumeyes --noninteractive || true
-        run_cmd flatpak uninstall --user --unused --assumeyes --noninteractive || true
         run_cmd flatpak remote-delete --user cloudredirect --force || true
     fi
 }

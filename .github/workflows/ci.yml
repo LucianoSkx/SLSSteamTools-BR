@@ -114,11 +114,22 @@ jobs:
         run: |
           ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
           {
-            printf 'Versão %s — build automático de %s.\n\n' "$ver" "${GITHUB_SHA:0:7}"
-            printf -- '- 64-bit: `cloud_redirect.so`, `cloud_redirect_cli`\n'
-            printf -- '- UI Qt6: `cloud_redirect_ui`\n'
-            printf -- '- Checksums: `SHA256SUMS` (o instalador confere)\n\n'
-            printf 'Créditos: crghofficial/cloudredirect, AceSLS/SLSsteam, niwia/ASSella. MIT.'
+            printf '# CloudRedirect %s\n\n' "$ver"
+            printf 'Build automático de %s — binários 64-bit para Linux x86_64 (Steam nativa, cliente 64-bit).\n\n' "${GITHUB_SHA:0:7}"
+            printf '## Instalar\n\n'
+            printf '```sh\n'
+            printf 'curl -fsSL https://raw.githubusercontent.com/LucianoSkx/SLSSteamTools-BR/main/scripts/install.sh | bash\n'
+            printf '```\n\n'
+            printf 'O instalador baixa estes binários da release `latest`, confere o SHA256, trava o cliente em `steam.cfg` e instala o SLSsteam. Reinicie a Steam no fim.\n\n'
+            printf '## Arquivos\n\n'
+            printf -- '- `cloud_redirect.so` — hook 64-bit (LD_PRELOAD)\n'
+            printf -- '- `cloud_redirect_cli` — CLI 64-bit\n'
+            printf -- '- `cloud_redirect_ui` — UI Qt6 (exige Qt6 Quick em runtime)\n'
+            printf -- '- `SHA256SUMS` — checksums conferidos pelo instalador\n\n'
+            printf '## Requisitos\n\n'
+            printf -- '- Steam nativa 64-bit; `curl`, `sha256sum`, `7z`/`7zz` e `python3`\n'
+            printf -- '- Flatpak não é suportado\n\n'
+            printf 'Créditos: [crghofficial/cloudredirect](https://github.com/crghofficial/cloudredirect), [AceSLS/SLSsteam](https://github.com/AceSLS/SLSsteam), [niwia/ASSella](https://github.com/niwia/ASSella). Licença MIT — veja [LICENSE](https://github.com/LucianoSkx/SLSSteamTools-BR/blob/main/LICENSE), [PRIVACY.md](https://github.com/LucianoSkx/SLSSteamTools-BR/blob/main/PRIVACY.md) e [TERMS.md](https://github.com/LucianoSkx/SLSSteamTools-BR/blob/main/TERMS.md).'
           } > NOTES.md
       - name: Publish versioned release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -136,6 +147,6 @@ jobs:
         run: |
           ver=$(sed -n 's:.*<ReleaseVersion>\([^<]*\)</ReleaseVersion>.*:\1:p' Version.props)
           gh release view latest >/dev/null 2>&1 || \
-            gh release create latest --title "CloudRedirect ${ver}" --notes-file NOTES.md
-          gh release edit latest --title "CloudRedirect ${ver}" --notes-file NOTES.md
+            gh release create latest --title "CloudRedirect ${ver} (rolling)" --notes-file NOTES.md
+          gh release edit latest --title "CloudRedirect ${ver} (rolling)" --notes-file NOTES.md
           gh release upload latest dist-release/cloud_redirect.so dist-release/cloud_redirect_cli dist-release/cloud_redirect_ui SHA256SUMS --clobber
