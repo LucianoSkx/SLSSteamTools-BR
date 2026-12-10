@@ -44,6 +44,8 @@ client público compartilhado.
 
 O hook só carrega com `DisableCloud: no` em
 `~/.config/SLSsteam/config.yaml`; o instalador ajusta e mantém `Plugins: yes`.
+Também força Online no próximo logon (`WantsOfflineMode`/`AutoLogin` em
+`loginusers.vdf` + `ePersonaState: 1`), sem destravar a versão do cliente.
 
 ## Remover
 

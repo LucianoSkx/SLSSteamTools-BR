@@ -150,6 +150,29 @@ EOF
     ok "hook, CLI e UI instalados em $CloudRedirectDir"
 }
 
+# Forca o status Online no proximo logon (sem tocar no pin do cliente):
+# WantsOfflineMode=0/AutoLogin=1 no loginusers.vdf + ePersonaState=1 no
+# localconfig.vdf. Idempotente; so avisa se a Steam reescrever por cima.
+forcar_online() {
+    local lu lc
+    lu="$SteamInstallDir/config/loginusers.vdf"
+    if [ -f "$lu" ]; then
+        if grep -q 'WantsOfflineMode' "$lu" && ! grep -qE '"WantsOfflineMode"[[:space:]]+"0"' "$lu"; then
+            sed -i -E 's/("WantsOfflineMode"[[:space:]]+)"1"/\10/' "$lu" || warn "nao ajustei WantsOfflineMode em $lu"
+        fi
+        if ! grep -qE '"AutoLogin"[[:space:]]+"1"' "$lu"; then
+            sed -i -E 's/("AutoLogin"[[:space:]]+)"0"/\11/' "$lu" || warn "nao ajustei AutoLogin em $lu"
+        fi
+    fi
+    lc="$(find "$SteamInstallDir/userdata" -maxdepth 3 -name localconfig.vdf -print -quit 2>/dev/null)"
+    if [ -n "$lc" ]; then
+        if grep -q 'ePersonaState' "$lc" && ! grep -q 'ePersonaState\":1' "$lc"; then
+            sed -i -E 's/(ePersonaState\":)[0-9]+/\11/' "$lc" || warn "nao ajustei ePersonaState em $lc"
+        fi
+    fi
+    ok "Steam entra online sozinha no proximo logon (reinicie a Steam)"
+}
+
 ajustar_sls_config() {
     local cfg="$HOME/.config/SLSsteam/config.yaml"
     [ -f "$cfg" ] || { warn "config do SLSsteam ausente; ajuste Plugins: yes e DisableCloud: no manualmente"; return 0; }
@@ -170,6 +193,7 @@ main() {
     checar_requisitos
     rodar_slssteam
     ajustar_sls_config
+    forcar_online
     exigir_cliente_64
     instalar_cr
 
