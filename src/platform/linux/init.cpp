@@ -520,7 +520,13 @@ static void CrashDumpHandler(int sig, siginfo_t* info, void* ctx)
     const char* btFooter = "[CR] End backtrace\n";
     if (g_debugFd >= 0) write(g_debugFd, btFooter, strlen(btFooter));
 
-    // SA_RESETHAND already restored default - just re-raise for core dump
+    // SA_RESETHAND already restored default. For SIGABRT the raise below
+    // re-enters this handler chain while the client is already tearing
+    // down; exit directly instead of provoking a second abort/watchdog.
+    if (sig == SIGABRT) {
+        _exit(128 + sig);
+    }
+    // Re-raise for core dump (SIGSEGV/SIGBUS only).
     raise(sig);
 }
 

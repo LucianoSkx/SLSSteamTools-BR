@@ -33,6 +33,7 @@ public:
     }
 
     ~CrashGuard() {
+        if (OwnerBuf() == &m_buf) OwnerBuf() = nullptr;
         if (Head() == &m_buf) Head() = m_prev;
         std::lock_guard<std::mutex> lock(Mutex());
         if (--Depth() == 0) {
@@ -48,12 +49,17 @@ public:
     void Arm() {
         m_prev = Head();
         Head() = &m_buf;
+        OwnerBuf() = &m_buf;
     }
 
 private:
     static void Handler(int sig) {
+        // Only jump when the armed return point belongs to this thread.
+        // A fault/abort on an unarmed thread must reach the previous
+        // handler (Steam's watchdog then aborts cleanly); jumping into
+        // another thread's jmp_buf corrupts the stack -> SIGABRT at exit.
         sigjmp_buf* buf = Head();
-        if (buf) {
+        if (buf && buf == OwnerBuf()) {
             siglongjmp(*buf, sig);
         }
         struct sigaction* prev = (sig == SIGBUS) ? &PrevBus() : &PrevSegv();
@@ -61,6 +67,9 @@ private:
         sigaction(sig, &restore, nullptr);
         raise(sig);
     }
+
+    // jmp_buf armed on this thread (nullptr when unarmed). Set in Arm().
+    static sigjmp_buf*& OwnerBuf() { static thread_local sigjmp_buf* o = nullptr; return o; }
 
     static std::mutex& Mutex() { static std::mutex m; return m; }
     static int& Depth() { static int d = 0; return d; }
