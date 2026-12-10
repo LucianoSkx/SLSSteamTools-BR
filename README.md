@@ -38,16 +38,6 @@ Dados em `~/.local/share/ACCELA/`; os `.lua` ficam em
 
 ## Configuração
 
-Credenciais próprias do Google Drive (opcional): crie um projeto no Google Cloud,
-ative a **Google Drive API** e um OAuth de tipo **Web application** (o fluxo usa
-redirect `http://localhost:53692/callback` com PKCE) com esse redirect; publique
-o app para o refresh token não expirar em modo de teste. Coloque
-`gdrive_client_id`/`gdrive_client_secret` em
-`~/.config/CloudRedirect/config.json` (mesma pasta dos tokens) e reconecte na
-UI — o escopo é sempre `drive.file` (só arquivos criados pelo app; por isso
-remover o escopo completo no console). Com escopo não sensível publicado, some
-o aviso de app não verificado e a cota deixa de ser a do client público.
-
 O hook só carrega com `DisableCloud: no` em
 `~/.config/SLSsteam/config.yaml`; o instalador ajusta e mantém `Plugins: yes`.
 Também tenta forçar Online no próximo logon (`WantsOfflineMode`/`AutoLogin` em
