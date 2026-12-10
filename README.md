@@ -28,9 +28,11 @@ Baixa depots, chaves e os plugins Lua do SLSsteam (`spacebunny`, `styx`,
 Usa o instalador do próprio upstream e precisa de `libfuse2` (no Arch, `fuse2`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash
-curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/beta/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/main/install.sh | bash -s -- --uninstall
 ```
+
+Guia passo a passo, Steam Deck e troubleshooting: [assella.pages.dev](https://assella.pages.dev/).
 
 Dados em `~/.local/share/ACCELA/`; os `.lua` ficam em
 `~/.config/SLSsteam/plugins/`. Para ligar/desligar sem apagar nada:
