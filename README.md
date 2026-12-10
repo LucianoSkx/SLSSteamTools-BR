@@ -42,9 +42,9 @@ Dados em `~/.local/share/ACCELA/`; os `.lua` ficam em
 
 O hook só carrega com `DisableCloud: no` em
 `~/.config/SLSsteam/config.yaml`; o instalador ajusta e mantém `Plugins: yes`.
-Também tenta forçar Online no próximo logon (`WantsOfflineMode`/`AutoLogin` em
-`loginusers.vdf` + `ePersonaState: 1`, sem tocar no pin). Se a presença voltar
-offline no servidor, clique em Online manualmente uma vez.
+Também trava Online no próximo logon (`WantsOfflineMode`/`AutoLogin` em
+`loginusers.vdf` + `ePersonaState: 1`/`PersonaStateDesired: 1` no
+`localconfig.vdf`, com backup `.bak-forcar-online`; sem tocar no pin).
 
 ## Remover
 

@@ -192,9 +192,30 @@ if lu.is_file():
 
 for lc in sorted((steam_dir / 'userdata').glob('*/config/localconfig.vdf')):
     patch(lc, [
-        (r'(ePersonaState\":)\d+', r'\g<1>1'),
-        (r'("PersonaStateDesired"[ 	]+)"\d+"', r'"1"'),
+        (r'(ePersonaState\\":)\d+', r'\g<1>1'),
+        (r'("PersonaStateDesired"[ \t]+)"\d+"', r'\g<1>"1"'),
     ])
+    # PersonaStateDesired ausente = Steam acorda Offline; inserir ao lado do
+    # FriendStoreLocalPrefs/PersonaName, com a mesma indentacao.
+    try:
+        lines = lc.read_text(errors='ignore').splitlines()
+    except OSError:
+        lines = []
+    if lines and not any('PersonaStateDesired' in l for l in lines):
+        for idx, line in enumerate(lines):
+            if 'FriendStoreLocalPrefs' in line or '"PersonaName"' in line:
+                indent = line[:len(line) - len(line.lstrip())]
+                lines.insert(idx + 1, indent + '"PersonaStateDesired"\t\t"1"')
+                break
+        novo = '\n'.join(lines) + '\n'
+        if novo.count('{') == novo.count('}') and novo.count('"') % 2 == 0:
+            try:
+                shutil.copy2(lc, lc.with_name(lc.name + '.bak-forcar-online'))
+                fd, tmp = tempfile.mkstemp(dir=str(lc.parent), prefix=lc.name + '.tmp.')
+                pathlib.Path(tmp).write_text(novo)
+                pathlib.Path(tmp).replace(lc)
+            except OSError:
+                pass
 print('ok')
 PYEOF
     ok "status Online forcado no proximo logon (reinicie a Steam)"
