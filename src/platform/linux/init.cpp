@@ -132,9 +132,9 @@ static void Notify(const char* msg, bool critical = false)
     if (pid == 0) {
         // Child: exec notify-send and exit
         if (critical)
-            execlp("notify-send", "notify-send", "-u", "critical", "CloudRedirect", msg, nullptr);
+            execlp("notify-send", "notify-send", "-u", "critical", "SLSsteam+CloudRedirect", msg, nullptr);
         else
-            execlp("notify-send", "notify-send", "-t", "5000", "-u", "normal", "CloudRedirect", msg, nullptr);
+            execlp("notify-send", "notify-send", "-t", "5000", "-u", "normal", "SLSsteam+CloudRedirect", msg, nullptr);
         _exit(1);
     }
     // Parent: don't wait -- reap asynchronously via SIGCHLD (default ignore)
@@ -286,7 +286,7 @@ static void DoInit()
     Log::Info("CloudRedirect initialized successfully (all hooks active)");
     // Load popup, gated by the notifications_enabled toggle ("show a desktop
     // notification when CloudRedirect loads"). Notify() re-checks the toggle.
-    Notify("CloudRedirect carregado com sucesso");
+    Notify("SLSsteam+CloudRedirect carregado com sucesso");
 }
 
 
