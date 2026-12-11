@@ -15,8 +15,8 @@ printf '{"provider":"folder","sync_folder_path":"%s"}\n' "$home/saves" \
 output="$(HOME="$home" XDG_CONFIG_HOME="$home/.config" "$cli" list-remote-app-ids folder 77)"
 json="$(printf '%s\n' "$output" | awk '/^\{.*\}$/ { value=$0 } END { print value }')"
 
-printf '%s' "$json" | grep -q '"success":true'
-printf '%s' "$json" | grep -q '"42"'
-printf '%s' "$json" | grep -q '"99"'
+grep -q '"success":true' <<<"$json"
+grep -q '"42"' <<<"$json"
+grep -q '"99"' <<<"$json"
 
 echo "CLI folder provider test passed"

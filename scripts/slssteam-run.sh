@@ -92,7 +92,7 @@ injetar_no_launcher() {
             /export .*INJECT_SLS/ { print; print "        " exp_cr; next }
             { print }
         ' "$sh" > "$tmp"
-    elif head -n1 "$sh" | grep -q '^#!'; then
+    elif grep -q '^#!' < <(head -n1 "$sh"); then
         blk="$TMP/inject.sh"
         bloco_injecao "$blk"
         awk -v blkfile="$blk" '

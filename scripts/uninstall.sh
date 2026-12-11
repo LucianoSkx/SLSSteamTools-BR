@@ -95,7 +95,7 @@ main() {
     fi
 
     if command -v flatpak >/dev/null 2>&1 \
-        && flatpak list --user --app --columns=application 2>/dev/null | grep -qx 'org.cloudredirect.CloudRedirect'; then
+        && grep -qx 'org.cloudredirect.CloudRedirect' < <(flatpak list --user --app --columns=application 2>/dev/null); then
         run_cmd flatpak uninstall --user org.cloudredirect.CloudRedirect --assumeyes --noninteractive || true
         run_cmd flatpak remote-delete --user cloudredirect --force || true
     fi

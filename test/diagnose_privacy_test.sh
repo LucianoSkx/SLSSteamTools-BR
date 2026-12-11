@@ -26,7 +26,7 @@ HOME="$home" DIAG_SKIP_DESKTOPS=1 DIAG_OUT="$tmp/default.tar.gz" \
     echo "FAIL: tarball is not 0600" >&2
     exit 1
 }
-if tar -tzf "$tmp/default.tar.gz" | grep -q 'steam-dumps'; then
+if grep -q 'steam-dumps' < <(tar -tzf "$tmp/default.tar.gz"); then
     echo "FAIL: minidumps included without DIAG_INCLUDE_DUMPS=1" >&2
     exit 1
 fi
@@ -44,7 +44,7 @@ grep -q 'REDACTED' "$tmp/extract/cloudredirect/cloud_redirect.log" || {
 
 HOME="$home" DIAG_SKIP_DESKTOPS=1 DIAG_INCLUDE_DUMPS=1 DIAG_OUT="$tmp/dumps.tar.gz" \
     DIAG_DUMP_DIRS="$dumps" bash "$script" >/dev/null
-tar -tzf "$tmp/dumps.tar.gz" | grep -q 'steam-dumps/assert_1.dmp' || {
+grep -q 'steam-dumps/assert_1.dmp' < <(tar -tzf "$tmp/dumps.tar.gz") || {
     echo "FAIL: DIAG_INCLUDE_DUMPS=1 did not include the minidump" >&2
     exit 1
 }
