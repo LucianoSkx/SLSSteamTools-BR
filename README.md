@@ -25,11 +25,11 @@ KDE Plasma/Arch; sem ele, a UI não abre). Flatpak não é suportado.
 
 Baixa depots, chaves e os plugins Lua do SLSsteam (`spacebunny`, `styx`,
 `lobster`, `lettuce`), além de preencher `AdditionalDepots:`/`DecryptionKeys:`.
-Usa o instalador do próprio upstream e precisa de `libfuse2` (no Arch, `fuse2`):
+Usa o instalador do [ASSella-BR](https://github.com/LucianoSkx/ASSella-BR) (fork pt-BR) e precisa de `libfuse2` (no Arch, `fuse2`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/main/install.sh | bash
-curl -fsSL https://raw.githubusercontent.com/niwia/ASSella/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/LucianoSkx/ASSella-BR/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/LucianoSkx/ASSella-BR/main/install.sh | bash -s -- --uninstall
 ```
 
 Guia passo a passo, Steam Deck e troubleshooting: [assella.pages.dev](https://assella.pages.dev/).
@@ -71,7 +71,7 @@ uguu/catbox**; use `DIAG_OUT=~/diag.tar.gz` para só gerar o arquivo) em
 |---|---|
 | [crghofficial/cloudredirect](https://github.com/crghofficial/cloudredirect) | Projeto original do CloudRedirect (hook, CLI e UI). |
 | [AceSLS/SLSsteam](https://github.com/AceSLS/SLSsteam) | SLSsteam, carregado via `LD_AUDIT`. |
-| [niwia/ASSella](https://github.com/niwia/ASSella) | Depots, chaves e plugins Lua. |
+| [LucianoSkx/ASSella-BR](https://github.com/LucianoSkx/ASSella-BR) | Depots, chaves e plugins Lua (fork pt-BR do [niwia/ASSella](https://github.com/niwia/ASSella)). |
 | [Deadboy666/h3adcr-b](https://github.com/Deadboy666/h3adcr-b) | Inspirado no injetor anterior (não é mais dependência). |
 
 Licença MIT © 2026 Selectively11, mantida em [LICENSE](LICENSE).
